@@ -1,0 +1,702 @@
+[
+  {
+    "id": "ov-tab",
+    "type": "tab",
+    "label": "OV3660 · Điện thoại",
+    "disabled": false
+  },
+  {
+    "id": "ov-ui",
+    "type": "ui-base",
+    "name": "Camera OV3660",
+    "path": "/dashboard",
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "showDisconnectNotification": true,
+    "allowInstall": false,
+    "acceptsClientConfig": [],
+    "includeClientData": true
+  },
+  {
+    "id": "ov-theme",
+    "type": "ui-theme",
+    "name": "Camera",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#14644e",
+      "bgPage": "#edf3f0",
+      "groupBg": "#ffffff",
+      "groupOutline": "#ccd9d3"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "8px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "ov-page",
+    "type": "ui-page",
+    "name": "Giám sát camera",
+    "ui": "ov-ui",
+    "theme": "ov-theme",
+    "path": "/camera",
+    "layout": "grid",
+    "order": 1,
+    "visible": true,
+    "disabled": false,
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "4"
+      },
+      {
+        "name": "Desktop",
+        "px": "840",
+        "cols": "12"
+      }
+    ]
+  },
+  {
+    "id": "ov-group",
+    "type": "ui-group",
+    "name": "Điều khiển",
+    "page": "ov-page",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ov-broker",
+    "type": "mqtt-broker",
+    "name": "Mosquitto",
+    "broker": "127.0.0.1",
+    "port": "1883",
+    "autoConnect": false,
+    "clientid": "ov-phone-cam01",
+    "protocolVersion": 4,
+    "keepalive": 10,
+    "cleansession": true
+  },
+  {
+    "id": "ui",
+    "type": "ui-template",
+    "z": "ov-tab",
+    "name": "Giám sát",
+    "group": "ov-group",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "format": "<template>\n<section class=\"ov-panel\">\n  <div class=\"ov-state\"><strong>{{ modeLabel }}</strong><span>{{ online }}</span></div>\n  <p>{{ phase }}</p>\n  <label>Chế độ canh gác\n  <select aria-label=\"Chế độ canh gác\" :value=\"state.mode || ''\" @change=\"command('arm_mode', $event.target.value)\">\n    <option value=\"disarmed\">Tắt bảo vệ</option><option value=\"home\">Ở nhà</option><option value=\"away\">Vắng nhà</option><option value=\"night\">Ban đêm</option>\n  </select></label>\n  <div class=\"ov-buttons\"><button @click=\"command('silence')\">Tắt còi</button><button @click=\"command('siren_test')\">Thử còi 3 giây</button></div>\n  <p aria-live=\"polite\">{{ feedback }}</p>\n  <p v-if=\"state.scene?.issue\" role=\"alert\">{{ state.scene.issue === 'scene_obscured' ? 'Ảnh tối hoặc đồng màu kéo dài. Kiểm tra ống kính và đèn.' : 'Khung cảnh đã thay đổi kéo dài. Kiểm tra hướng camera.' }}</p>\n  <div class=\"ov-buttons\"><button :disabled=\"!state.pc || editing\" @click=\"openZone\">Vẽ vùng cấm</button>\n    <button v-if=\"state.scene?.issue\" @click=\"resetReference\">Đặt lại cảnh chuẩn</button></div>\n  <section v-if=\"editing\" class=\"ov-editor\">\n    <p>Kéo từ một góc của vùng cấm đến góc đối diện trên ảnh đang giữ.</p>\n    <div class=\"ov-draw\" @pointerdown=\"beginDraw\" @pointermove=\"moveDraw\" @pointerup=\"endDraw\" @pointercancel=\"cancelDraw\">\n      <img :src=\"zonePhoto\" alt=\"Ảnh dùng để vẽ vùng cấm\" draggable=\"false\" @load=\"imageReady=true\">\n      <span v-if=\"rectangle\" class=\"ov-boundary\" :style=\"boxStyle\"></span>\n    </div>\n    <div class=\"ov-buttons\"><button @click=\"saveZone(rectangle)\" :disabled=\"!rectangle || sending\">Lưu vùng</button>\n      <button @click=\"saveZone(null)\" :disabled=\"sending\">Xóa vùng</button>\n      <button @click=\"closeZone\" :disabled=\"sending\">Đóng</button></div>\n  </section>\n  <figure v-if=\"photo && !editing\"><img :src=\"'/cam-photo/'+encodeURIComponent(photo.id)\" alt=\"Ảnh sự kiện gần nhất\"><figcaption>{{ photo.id }}</figcaption></figure>\n  <h3>Sự kiện gần đây</h3><p v-if=\"!events.length\">Chưa có sự kiện.</p>\n  <ul><li v-for=\"e in events\" :key=\"e.id\"><time>{{ new Date(e.at*1000).toLocaleTimeString('vi-VN') }}</time> · {{ title(e) }} · {{ e.source }}</li></ul>\n</section></template>\n<script>\nexport default {\n  data(){return {feedback:'',editing:false,zonePhoto:'',imageReady:false,rectangle:null,zoneVersion:0,drag:null,sending:false}},\n  beforeUnmount(){this.releasePhoto()},\n  computed:{\n    state(){return this.msg?.payload || {}}, events(){return this.state.events || []},\n    photo(){return this.events.find(e=>e.photo)},\n    boxStyle(){const [x,y,r,b]=this.rectangle;return {left:(x*100)+'%',top:(y*100)+'%',width:((r-x)*100)+'%',height:((b-y)*100)+'%'}},\n    modeLabel(){return ({home:'Ở nhà',away:'Vắng nhà',night:'Ban đêm',disarmed:'Tắt bảo vệ'})[this.state.mode] || 'Chờ dữ liệu'},\n    online(){return 'PC '+(this.state.pc?'online':'offline')+' · Camera '+(this.state.online?'online':'offline')+' · MQTT '+(this.state.broker?'online':'offline')},\n    phase(){return this.state.active?this.title(this.state.active):'Chưa có cảnh báo đang hoạt động.'}\n  },\n  methods:{\n    title(e){if(e.stage===\"ring\" && e.source===\"vision\")return \"Cảnh báo qua điện thoại\";return ({pet_unchecked:'Đã thấy thú, thiếu ảnh chụp lại',check:'Đang chụp kiểm tra',unclassified:'PIR chưa phân loại',cleared:'Đã kiểm tra',verify:'Đang xác minh',pre:'Cảnh báo trước',ring:'Đang cấp lệnh còi',known:'Đã hủy · người quen',stopped:'Chủ đã tắt',done:'Đã hết thời lượng'})[e.stage] || ({person:'Có người',pet_only:'Chỉ có thú nuôi',no_target:'Cảnh trống',uncertain:'Chưa rõ'})[e.label] || 'Đang xử lý'},\n    releasePhoto(){if(this.zonePhoto){URL.revokeObjectURL(this.zonePhoto);this.zonePhoto=''}},\n    closeZone(){this.editing=false;this.imageReady=false;this.drag=null;this.releasePhoto()},\n    async openZone(){\n      if(this.sending)return;this.sending=true;\n      try{\n        const saved=await fetch('/cam-zone',{cache:'no-store'});\n        if(!saved.ok)throw Error('Chưa đọc được vùng từ PC.');\n        const zone=(await saved.json()).zone;\n        let res=await fetch('/cam-preview',{cache:'no-store'});\n        if(!res.ok && this.photo)res=await fetch('/cam-photo/'+encodeURIComponent(this.photo.id),{cache:'no-store'});\n        if(!res.ok)throw Error('Chưa có ảnh. Chờ camera gửi ảnh hoặc chụp bằng lệnh c.');\n        this.releasePhoto();this.zonePhoto=URL.createObjectURL(await res.blob());\n        this.rectangle=zone.rect && zone.rect.slice();this.zoneVersion=zone.version;\n        this.imageReady=false;this.editing=true;this.feedback='';\n      }catch(e){this.feedback=e.message}finally{this.sending=false}\n    },\n    point(e){const b=e.currentTarget.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))]},\n    beginDraw(e){if(!this.imageReady||this.sending||this.drag||e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);\n      this.drag={id:e.pointerId,start:this.point(e),prior:this.rectangle};this.rectangle=null},\n    moveDraw(e){if(this.drag?.id!==e.pointerId)return;const [x,y]=this.drag.start,[a,b]=this.point(e);\n      this.rectangle=[Math.min(x,a),Math.min(y,b),Math.max(x,a),Math.max(y,b)]},\n    endDraw(e){if(this.drag?.id!==e.pointerId)return;this.moveDraw(e);const [x,y,r,b]=this.rectangle;\n      if(r-x<.01||b-y<.01)this.rectangle=this.drag.prior;this.drag=null},\n    cancelDraw(e){if(this.drag?.id===e.pointerId){this.rectangle=this.drag.prior;this.drag=null}},\n    async saveZone(rect){\n      if(this.sending)return;this.sending=true;\n      try{\n        const res=await fetch('/cam-zone',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rect,version:this.zoneVersion})});\n        const data=await res.json();\n        if(res.status===409){this.closeZone();throw Error('Vùng đã được sửa ở thiết bị khác. Mở lại ảnh để vẽ.')}\n        if(!res.ok || !data.ok)throw Error('PC chưa xác nhận lưu vùng.');\n        this.closeZone();this.feedback=rect?'Đã lưu vùng cấm.':'Đã xóa vùng cấm.';\n      }catch(e){this.feedback=e.message}finally{this.sending=false}\n    },\n    async resetReference(){\n      if(!window.confirm('Dùng cảnh đang nhìn thấy làm cảnh chuẩn mới?'))return;\n      try{const res=await fetch('/cam-reference',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reset:true})});\n        this.feedback=res.ok?'Đã yêu cầu học lại cảnh khi ảnh ổn định.':'PC chưa xác nhận.'}\n      catch(e){this.feedback='Chưa kết nối được PC.'}\n    },\n    command(action,value){this.send({payload:{action,value}});this.feedback='Đã gửi yêu cầu. Theo dõi trạng thái thiết bị phía trên.'}\n  }\n}</script>\n<style>.ov-panel{font-family:system-ui;max-width:52rem;margin:auto;padding:12px;color:#172f29}.ov-state,.ov-buttons{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ov-state span{font-size:.88rem}.ov-panel p{margin:12px 0}.ov-panel button,.ov-panel select{min-height:44px;padding:8px 13px;border:1px solid #69877e;border-radius:6px;background:white}.ov-panel select{margin-left:10px}.ov-buttons{margin-top:12px}.ov-buttons button:first-child{background:#14644e;color:white}.ov-panel img{display:block;width:100%;max-height:48vh;object-fit:contain;background:#162923}.ov-panel figcaption{font:12px monospace}.ov-panel ul{padding-left:18px}.ov-panel li{margin:6px 0}.ov-editor{margin:12px 0}.ov-draw{position:relative;touch-action:none;user-select:none;line-height:0}.ov-panel .ov-draw img{display:block;width:100%;height:auto;max-height:none;pointer-events:none}.ov-boundary{position:absolute;pointer-events:none;border:2px solid #ffce43;background:rgba(255,205,50,.19);box-sizing:border-box}.ov-panel button:disabled{opacity:.55}</style>",
+    "templateScope": "local",
+    "storeOutMessages": false,
+    "passthru": false,
+    "resendOnRefresh": false,
+    "x": 600,
+    "y": 240,
+    "wires": [
+      [
+        "command"
+      ]
+    ]
+  },
+  {
+    "id": "startup",
+    "type": "inject",
+    "z": "ov-tab",
+    "name": "Kết nối MQTT",
+    "once": true,
+    "onceDelay": "0.5",
+    "props": [],
+    "x": 110,
+    "y": 60,
+    "wires": [
+      [
+        "connect"
+      ]
+    ]
+  },
+  {
+    "id": "connect",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Tài khoản dashboard",
+    "func": "const username=env.get(\"DASH_MQTT_USER\"), password=env.get(\"DASH_MQTT_PASSWORD\");\nif(!username||!password)return null;\nreturn {action:\"connect\",broker:{broker:env.get(\"MQTT_HOST\")||\"127.0.0.1\",port:Number(env.get(\"MQTT_PORT\")||1883),username,password}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 335,
+    "y": 60,
+    "wires": [
+      [
+        "out"
+      ]
+    ]
+  },
+  {
+    "id": "in",
+    "type": "mqtt in",
+    "z": "ov-tab",
+    "name": "Trạng thái MQTT",
+    "topic": "home/+/status/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "ov-broker",
+    "inputs": 0,
+    "x": 115,
+    "y": 120,
+    "wires": [
+      [
+        "receive"
+      ]
+    ]
+  },
+  {
+    "id": "ev",
+    "type": "mqtt in",
+    "z": "ov-tab",
+    "name": "Sự kiện nhận diện",
+    "topic": "home/+/event/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "ov-broker",
+    "inputs": 0,
+    "x": 115,
+    "y": 165,
+    "wires": [
+      [
+        "receive"
+      ]
+    ]
+  },
+  {
+    "id": "receive",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Nhận trạng thái",
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\"; if(!msg.topic.startsWith(\"home/\"+cam+\"/\"))return null;\nconst sub=msg.topic.split(\"/\").slice(2).join(\"/\");\nif(sub===\"status/health\" && typeof msg.payload===\"object\")flow.set(\"snapshot\",msg.payload);\nif(sub===\"status/device\")flow.set(\"device\",msg.payload);\nif(sub===\"status/server\")flow.set(\"serverMqtt\",msg.payload===\"online\");\nreturn {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 345,
+    "y": 130,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "status",
+    "type": "status",
+    "z": "ov-tab",
+    "name": "Trạng thái broker",
+    "scope": [
+      "in"
+    ],
+    "x": 110,
+    "y": 215,
+    "wires": [
+      [
+        "broker-status"
+      ]
+    ]
+  },
+  {
+    "id": "broker-status",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Ghi nhận kết nối",
+    "func": "flow.set(\"broker\",msg.status?.fill===\"green\"); return {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 345,
+    "y": 195,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "render",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Cập nhật màn hình",
+    "func": "const s=flow.get(\"snapshot\")||{};\nconst last=flow.get(\"pcAt\")||0;const now=Date.now()/1000;const pc=(now-last<7)||(flow.get(\"serverMqtt\")&&now-(s.server_time||0)<5);\nreturn {payload:{...s,online:pc&&!!s.seen&&now-s.seen<=30,pc:!!pc,broker:!!flow.get(\"broker\"),device:flow.get(\"device\")}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 540,
+    "y": 170,
+    "wires": [
+      [
+        "ui"
+      ]
+    ]
+  },
+  {
+    "id": "out",
+    "type": "mqtt out",
+    "z": "ov-tab",
+    "name": "Lệnh tới PC",
+    "topic": "",
+    "qos": "1",
+    "retain": "",
+    "broker": "ov-broker",
+    "x": 815,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "command",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Lệnh có thời hạn",
+    "func": "const op=msg.payload?.action, val=msg.payload?.value,cam=env.get(\"CAMERA_ID\")||\"cam01\";\nif(![\"silence\",\"siren_test\",\"arm_mode\"].includes(op)||op===\"arm_mode\"&&![\"home\",\"away\",\"night\",\"disarmed\"].includes(val))return null;\nconst cmd={id:msg._msgid,at:Date.now()/1000,value:val};\nconst mqtt={topic:\"home/\"+cam+\"/cmd/\"+op,payload:JSON.stringify(cmd),qos:1,retain:op===\"arm_mode\"};\nif(op!==\"silence\")return [mqtt,null];\nreturn [mqtt,{url:(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/silence?camera=\"+encodeURIComponent(cam),headers:{\"X-Node-Key\":env.get(\"NODE_RED_KEY\"),\"Content-Type\":\"application/json\"},payload:JSON.stringify(cmd)}];",
+    "outputs": 2,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 785,
+    "y": 245,
+    "wires": [
+      [
+        "out"
+      ],
+      [
+        "stop-http"
+      ]
+    ]
+  },
+  {
+    "id": "stop-http",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Tắt qua HTTP dự phòng",
+    "method": "POST",
+    "ret": "txt",
+    "url": "",
+    "senderr": false,
+    "x": 1020,
+    "y": 275,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tick",
+    "type": "inject",
+    "z": "ov-tab",
+    "name": "Theo dõi PC",
+    "once": true,
+    "onceDelay": "1",
+    "repeat": "3",
+    "props": [],
+    "x": 100,
+    "y": 340,
+    "wires": [
+      [
+        "ask",
+        "offline-check"
+      ]
+    ]
+  },
+  {
+    "id": "ask",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Đọc dữ liệu PC",
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";return {url:(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/state?camera=\"+encodeURIComponent(cam),headers:{\"X-Node-Key\":env.get(\"NODE_RED_KEY\")},requestTimeout:1500};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 330,
+    "y": 320,
+    "wires": [
+      [
+        "readpc"
+      ]
+    ]
+  },
+  {
+    "id": "readpc",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC nội bộ",
+    "method": "GET",
+    "ret": "obj",
+    "url": "",
+    "senderr": false,
+    "x": 535,
+    "y": 320,
+    "wires": [
+      [
+        "check"
+      ]
+    ]
+  },
+  {
+    "id": "check",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Cập nhật từ HTTP",
+    "func": "if(msg.statusCode===200 && msg.payload?.camera){flow.set(\"pcAt\",Date.now()/1000);flow.set(\"snapshot\",msg.payload);flow.set(\"warned\",false);}return {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 760,
+    "y": 320,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "offline-check",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Telegram khi PC mất liên lạc",
+    "func": "const now=Date.now()/1000;let start=context.get(\"start\");if(!start){context.set(\"start\",now);start=now;}\nconst last=flow.get(\"pcAt\")||start;if(now-last<30||flow.get(\"warned\"))return null;\nconst token=env.get(\"TELEGRAM_BOT_TOKEN\"),chat=env.get(\"TELEGRAM_CHAT_ID\");if(!chat||!token)return null;\nflow.set(\"warned\",true);return {url:\"https://api.telegram.org/bot\"+token+\"/sendMessage\",headers:{\"Content-Type\":\"application/json\"},payload:{chat_id:chat,text:\"Máy chủ camera đã mất liên lạc trên 30 giây.\"}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 340,
+    "y": 385,
+    "wires": [
+      [
+        "telegram"
+      ]
+    ]
+  },
+  {
+    "id": "telegram",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Báo mất PC",
+    "method": "POST",
+    "ret": "txt",
+    "url": "",
+    "senderr": false,
+    "x": 580,
+    "y": 385,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "photo-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "Ảnh có đăng nhập",
+    "url": "/cam-photo/:event",
+    "method": "get",
+    "upload": false,
+    "x": 115,
+    "y": 470,
+    "wires": [
+      [
+        "photo-route"
+      ]
+    ]
+  },
+  {
+    "id": "photo-route",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Chọn ảnh sự kiện",
+    "func": "const event=msg.req.params.event,cam=env.get(\"CAMERA_ID\")||\"cam01\";\nif(!/^[a-zA-Z0-9_-]{1,48}$/.test(event)){msg.statusCode=400;msg.payload=\"Sai ma\";return [null,msg];}\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/photo?camera=\"+encodeURIComponent(cam)+\"&event=\"+encodeURIComponent(event);\nreturn [msg,null];",
+    "outputs": 2,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 330,
+    "y": 460,
+    "wires": [
+      [
+        "image-http"
+      ],
+      [
+        "image-response"
+      ]
+    ]
+  },
+  {
+    "id": "image-http",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Đọc JPEG tại PC",
+    "method": "GET",
+    "ret": "bin",
+    "url": "",
+    "senderr": false,
+    "x": 530,
+    "y": 460,
+    "wires": [
+      [
+        "image-head"
+      ]
+    ]
+  },
+  {
+    "id": "image-head",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Trả JPEG",
+    "func": "msg.statusCode=msg.statusCode===200?200:404;msg.headers={\"Content-Type\":msg.statusCode===200?\"image/jpeg\":\"text/plain\",\"Cache-Control\":\"no-store\",\"X-Content-Type-Options\":\"nosniff\"};if(msg.statusCode!==200)msg.payload=\"Chua co anh\";return msg;",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 750,
+    "y": 460,
+    "wires": [
+      [
+        "image-response"
+      ]
+    ]
+  },
+  {
+    "id": "image-response",
+    "type": "http response",
+    "z": "ov-tab",
+    "name": "Ảnh trên điện thoại",
+    "x": 955,
+    "y": 460,
+    "wires": []
+  },
+  {
+    "id": "zone-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-zone",
+    "x": 145,
+    "y": 520,
+    "wires": [
+      [
+        "zone-up"
+      ]
+    ],
+    "url": "/cam-zone",
+    "method": "post",
+    "upload": false
+  },
+  {
+    "id": "zone-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · zone",
+    "x": 365,
+    "y": 520,
+    "wires": [
+      [
+        "zone-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/zone?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\nmsg.headers[\"Content-Type\"]=\"application/json\";msg.payload=JSON.stringify(msg.payload || {});\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 520,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "POST",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  },
+  {
+    "id": "reset-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-reference",
+    "x": 145,
+    "y": 578,
+    "wires": [
+      [
+        "reset-up"
+      ]
+    ],
+    "url": "/cam-reference",
+    "method": "post",
+    "upload": false
+  },
+  {
+    "id": "reset-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · reference",
+    "x": 365,
+    "y": 578,
+    "wires": [
+      [
+        "reset-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/reference?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\nmsg.headers[\"Content-Type\"]=\"application/json\";msg.payload=JSON.stringify(msg.payload || {});\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "reset-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 578,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "POST",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  },
+  {
+    "id": "preview-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-preview",
+    "x": 145,
+    "y": 636,
+    "wires": [
+      [
+        "preview-up"
+      ]
+    ],
+    "url": "/cam-preview",
+    "method": "get",
+    "upload": false
+  },
+  {
+    "id": "preview-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · preview",
+    "x": 365,
+    "y": 636,
+    "wires": [
+      [
+        "preview-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/preview?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\n\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "preview-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC GET",
+    "x": 565,
+    "y": 636,
+    "wires": [
+      [
+        "image-head"
+      ]
+    ],
+    "method": "GET",
+    "url": "",
+    "ret": "bin",
+    "senderr": false
+  },
+  {
+    "id": "zone-reply",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Xác nhận từ PC",
+    "x": 780,
+    "y": 550,
+    "wires": [
+      [
+        "image-response"
+      ]
+    ],
+    "func": "const s=Number(msg.statusCode);\nmsg.statusCode=[200,400,403,409].includes(s)?s:503;\nmsg.headers={\"Content-Type\":\"application/json\",\"Cache-Control\":\"no-store\"};\nif(msg.statusCode===503)msg.payload=JSON.stringify({error:\"pc_unavailable\"});return msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-get-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-zone",
+    "x": 145,
+    "y": 720,
+    "wires": [
+      [
+        "zone-get-up"
+      ]
+    ],
+    "url": "/cam-zone",
+    "method": "get",
+    "upload": false
+  },
+  {
+    "id": "zone-get-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · zone",
+    "x": 365,
+    "y": 720,
+    "wires": [
+      [
+        "zone-get-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/zone?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\n\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-get-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 720,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "GET",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  }
+]
