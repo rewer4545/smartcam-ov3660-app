@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Smart Cam OV3660 · Quản trị</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <circle cx="12" cy="11" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Smart Cam <span class="badge-chip">OV3660</span></h1>
+          <p class="brand-sub">Giám sát thông minh · Phân biệt người quen &amp; thú nuôi</p>
+        </div>
+      </div>
+      <div id="topbar-tools" class="topbar-tools" hidden>
+        <a href="/tai-app" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Tải App Android (QR)</a>
+        <div id="online-pill" class="online-pill"><span class="dot"></span><span id="online-text">Đang kết nối…</span></div>
+        <select id="camera" class="cam-select" aria-label="Chọn camera"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status" class="toast" role="status" hidden></div>
+
+    <section id="login" class="login-wrap">
+      <div class="login-card">
+        <div class="login-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h2>Đăng nhập bảng điều khiển</h2>
+        <p class="muted">Nhập mã bảo mật camera (<code>CAMERA_TOKEN</code>) trên máy chủ PC để bắt đầu quản lý.</p>
+        <form id="login-form">
+          <label class="field-label" for="token-input">Mã bảo mật camera</label>
+          <div class="password-row">
+            <input id="token-input" name="token" type="password" required autocomplete="current-password" placeholder="Nhập CAMERA_TOKEN…">
+            <button id="toggle-token" type="button" class="btn btn-ghost btn-icon" title="Hiện / ẩn mã">Hiện</button>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Mở bảng điều khiển</button>
+        </form>
+      </div>
+    </section>
+
+    <div id="workspace" hidden>
+      <nav class="tabbar" role="tablist" aria-label="Chức năng chính">
+        <button type="button" class="tab active" data-tab="monitor" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Giám sát</span>
+        </button>
+        <button type="button" class="tab" data-tab="faces" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Người quen</span>
+          <span id="faces-badge" class="tab-badge">0</span>
+        </button>
+        <button type="button" class="tab" data-tab="zone" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/></svg>
+          <span>Vùng cấm</span>
+        </button>
+        <button type="button" class="tab" data-tab="system" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span>Hệ thống</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: GIÁM SÁT -->
+      <div id="panel-monitor" class="panel">
+        <div id="onboarding-banner" class="banner banner-info" hidden>
+          <div>
+            <strong>Chưa có người quen nào được đăng ký</strong>
+            <p>Thêm 2–5 ảnh khuôn mặt chủ nhà ngay trên ứng dụng để camera nhận diện chính xác và tránh báo nhầm.</p>
+          </div>
+          <button id="go-faces-btn" type="button" class="btn btn-primary">Thêm người quen</button>
+        </div>
+
+        <div id="scene" class="banner banner-warn" role="alert" hidden></div>
+
+        <div class="grid-main">
+          <section class="card viewer-card">
+            <div class="card-head">
+              <div>
+                <h2 id="view-title">Ảnh sự kiện gần nhất</h2>
+                <p id="imageinfo" class="card-sub"></p>
+              </div>
+              <div class="head-actions">
+                <button id="live" type="button" class="btn btn-outline">
+                  <span class="live-dot"></span><span>Xem trực tiếp</span>
+                </button>
+                <button id="jump-zone" type="button" class="btn btn-ghost">Vùng cấm</button>
+              </div>
+            </div>
+            <div id="imagebox" class="frame-box">
+              <div id="empty" class="empty-frame">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Chưa có ảnh từ camera này</span>
+              </div>
+              <img id="live-stream" alt="Luồng video trực tiếp từ camera" hidden>
+              <img id="event-photo" alt="Ảnh sự kiện từ camera" hidden>
+              <div id="frame-overlay" class="frame-overlay" hidden></div>
+            </div>
+          </section>
+
+          <div class="side-stack">
+            <section class="card">
+              <div class="card-head">
+                <h2>Chế độ canh gác</h2>
+                <span id="mode-badge" class="pill pill-emerald">Vắng nhà</span>
+              </div>
+              <div id="mode-grid" class="mode-grid" role="radiogroup" aria-label="Chế độ canh gác">
+                <button type="button" class="mode-btn" data-mode="disarmed">
+                  <span class="mode-title">Tắt bảo vệ</span>
+                  <span class="mode-desc">Chỉ ghi nhận, không kêu còi</span>
+                </button>
+                <button type="button" class="mode-btn" data-mode="home">
+                  <span class="mode-title">Ở nhà</span>
+                  <span class="mode-desc">Báo người lạ / vùng cấm</span>
+                </button>
+                <button type="button" class="mode-btn" data-mode="away">
+                  <span class="mode-title">Vắng nhà</span>
+                  <span class="mode-desc">Bảo vệ đầy đủ (10 s)</span>
+                </button>
+                <button type="button" class="mode-btn" data-mode="night">
+                  <span class="mode-title">Ban đêm</span>
+                  <span class="mode-desc">Báo nhanh hơn (5 s)</span>
+                </button>
+              </div>
+              <div class="action-row">
+                <button id="stop" type="button" class="btn btn-danger btn-full">Tắt còi &amp; đèn ngay</button>
+                <button id="test" type="button" class="btn btn-outline btn-full">Thử còi 3 giây</button>
+              </div>
+              <p id="stopinfo" class="small-note"></p>
+            </section>
+
+            <section class="card compact-card">
+              <h3>Trạng thái nhanh</h3>
+              <ul class="meta-list">
+                <li><span>Kết nối ESP32</span><strong id="signal">Đang kiểm tra…</strong></li>
+                <li><span>Quy tắc bảo vệ</span><strong id="rule">—</strong></li>
+                <li><span>Thông báo gần nhất</span><strong id="delivery">Chưa có thông báo</strong></li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="card-head wrap-head">
+            <div>
+              <h2>Sự kiện gần đây</h2>
+              <p class="card-sub">Bấm vào từng dòng để xem ảnh ngay ở khung trên</p>
+            </div>
+            <div id="event-filters" class="filter-pills" role="group" aria-label="Lọc sự kiện">
+              <button type="button" class="filter-pill active" data-filter="all">Tất cả</button>
+              <button type="button" class="filter-pill" data-filter="alert">Cảnh báo</button>
+              <button type="button" class="filter-pill" data-filter="person">Có người</button>
+              <button type="button" class="filter-pill" data-filter="pet">Thú nuôi</button>
+            </div>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Giờ nhận</th><th>Nguồn</th><th>Kết quả</th><th>Bằng chứng</th></tr></thead>
+              <tbody id="events"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: NGƯỜI QUEN -->
+      <div id="panel-faces" class="panel" hidden>
+        <div class="grid-faces">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Thêm hoặc cập nhật người quen</h2>
+                <p class="card-sub">Tải ảnh từ máy/điện thoại hoặc chụp trực tiếp từ camera OV3660</p>
+              </div>
+            </div>
+
+            <form id="face-form" class="face-form">
+              <label class="field-label" for="face-name">Tên người quen</label>
+              <input id="face-name" type="text" maxlength="40" required placeholder="Ví dụ: An, Mẹ, Bố…">
+
+              <div class="upload-zone" id="drop-zone">
+                <input id="face-files" type="file" accept="image/*" multiple hidden>
+                <div class="upload-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <p><strong>Kéo thả ảnh vào đây</strong> hoặc chọn từ thiết bị</p>
+                <div class="upload-btns">
+                  <button id="pick-photos" type="button" class="btn btn-primary">Chọn ảnh từ máy</button>
+                  <button id="snap-camera" type="button" class="btn btn-outline">Chụp từ camera OV3660</button>
+                </div>
+                <p class="muted-xs">Cần 2–12 ảnh khác nhau của cùng 1 người · Ảnh lớn được tự nén gọn trước khi gửi</p>
+              </div>
+
+              <div class="queue-head">
+                <span id="queue-count" class="pill">Đã chọn 0 / 12 ảnh (tối thiểu 2)</span>
+                <button id="clear-queue" type="button" class="link-btn" hidden>Xóa tất cả ảnh đã chọn</button>
+              </div>
+              <div id="photo-queue" class="photo-queue"></div>
+
+              <div class="tips-box">
+                <strong>Mẹo để nhận diện chính xác hơn:</strong>
+                <ul>
+                  <li>Mỗi ảnh chỉ có <strong>1 khuôn mặt rõ nét</strong>, đủ ánh sáng, không đeo khẩu trang.</li>
+                  <li>Nên chụp <strong>3–5 ảnh</strong> ở khoảng cách 1–1,5 m, đổi nhẹ góc mặt và biểu cảm.</li>
+                  <li>Ưu tiên nút <strong>Chụp từ camera OV3660</strong> để ảnh khớp đúng ống kính đang lắp.</li>
+                </ul>
+              </div>
+
+              <div id="face-feedback" class="inline-alert" role="status" hidden></div>
+
+              <button id="enroll-submit" type="submit" class="btn btn-primary btn-full" disabled>Đăng ký người quen</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Danh sách người quen</h2>
+                <p class="card-sub">Áp dụng ngay lập tức, không cần khởi động lại máy chủ</p>
+              </div>
+              <span id="people-total" class="pill pill-emerald">0 người</span>
+            </div>
+            <div id="people-list" class="people-list"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 3: VÙNG CẤM -->
+      <div id="panel-zone" class="panel" hidden>
+        <section class="card">
+          <div class="card-head wrap-head">
+            <div>
+              <h2>Thiết lập vùng cấm</h2>
+              <p class="card-sub">Kéo trực tiếp trên ảnh để khoanh khu vực cần bảo vệ tuyệt đối (kể cả người quen đi vào cũng báo).</p>
+            </div>
+            <div class="head-actions">
+              <button id="zone-refresh-img" type="button" class="btn btn-outline">Lấy ảnh mới từ camera</button>
+              <button id="save" type="button" class="btn btn-primary">Lưu vùng cấm</button>
+              <button id="clear" type="button" class="btn btn-ghost">Xóa vùng cấm</button>
+            </div>
+          </div>
+
+          <div id="zone-box" class="frame-box zone-frame">
+            <div id="zone-empty" class="empty-frame">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/></svg>
+              <span>Chưa có ảnh mẫu để vẽ vùng cấm. Hãy bấm "Lấy ảnh mới từ camera" hoặc chờ camera gửi ảnh.</span>
+            </div>
+            <canvas id="picture" aria-label="Ảnh vẽ vùng cấm"></canvas>
+          </div>
+
+          <details class="coords-details">
+            <summary>Chỉnh tọa độ chi tiết theo phần trăm (%)</summary>
+            <div id="coords" class="coords-grid"></div>
+          </details>
+        </section>
+      </div>
+
+      <!-- TAB 4: HỆ THỐNG -->
+      <div id="panel-system" class="panel" hidden>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="diag-camera">Trạng thái hệ thống trên PC</h2>
+              <p class="card-sub">Kiểm tra kết nối camera, mô hình AI, dung lượng lưu trữ và dịch vụ thông báo</p>
+            </div>
+            <button id="diag-refresh" type="button" class="btn btn-outline">Làm mới</button>
+          </div>
+          <p id="diag-error" class="inline-alert error" role="status" hidden></p>
+          <dl id="checks" class="checks-grid"></dl>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

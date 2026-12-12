@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1316">
+  <title>Smart Cam OV3660</title>
+  <link rel="manifest" href="/mobile/manifest.json">
+  <link rel="stylesheet" href="/mobile/app.css">
+  <script src="/mobile/app.js" defer></script>
+</head>
+<body>
+  <!-- LOGIN VIEW (used if opened in browser or token changed) -->
+  <div id="login-view" class="sc-login" hidden>
+    <div class="sc-login-card">
+      <div class="sc-logo sc-logo-lg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="11" r="3"/>
+        </svg>
+      </div>
+      <h1>Smart Cam OV3660</h1>
+      <p class="sc-hint">Nhập mã bảo mật camera (<code>CAMERA_TOKEN</code>) để kết nối trực tiếp tới máy chủ.</p>
+      <form id="login-form">
+        <input id="login-token" class="sc-input" type="password" required autocomplete="current-password" placeholder="Nhập CAMERA_TOKEN…">
+        <p id="login-err" class="sc-inline err" hidden></p>
+        <button type="submit" class="sc-btn sc-btn-primary sc-full">Kết nối ngay</button>
+      </form>
+      <button id="login-setup-btn" type="button" class="sc-btn sc-full" style="margin-top:8px" hidden>Đổi địa chỉ máy chủ (LAN / 4G)</button>
+    </div>
+  </div>
+
+  <!-- MAIN MOBILE APP -->
+  <div id="app-view" class="sc-app" hidden>
+    <header class="sc-header">
+      <div class="sc-brand">
+        <div class="sc-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <circle cx="12" cy="11" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="sc-title">Smart Cam <select id="cam-select" class="sc-cam-select" aria-label="Chọn camera"></select></div>
+          <div id="header-sub" class="sc-sub">Đang đồng bộ…</div>
+        </div>
+      </div>
+      <div class="sc-head-right">
+        <div id="online-pill" class="sc-live-pill"><span class="sc-dot"></span><span id="online-text">Ngoại tuyến</span></div>
+        <button id="android-switch-btn" type="button" class="sc-icon-btn" title="Đổi mạng LAN / 4G" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <p id="toast" class="sc-toast" role="status" hidden></p>
+
+    <!-- TAB 1: TRANG CHỦ -->
+    <div id="tab-home">
+      <div id="nudge-faces" class="sc-nudge" hidden>
+        <div>
+          <div class="sc-nudge-title">Chưa có người quen nào</div>
+          <div class="sc-nudge-sub">Chạm để thêm ảnh chủ nhà từ điện thoại hoặc OV3660</div>
+        </div>
+        <span class="sc-nudge-cta">Thêm →</span>
+      </div>
+
+      <div id="alert-bar" class="sc-alert-bar safe" role="status">
+        <span class="sc-alert-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </span>
+        <div>
+          <div id="alert-title" class="sc-alert-title">Hệ thống ổn định</div>
+          <div id="alert-desc" class="sc-alert-desc">Chưa có cảnh báo đang hoạt động.</div>
+        </div>
+      </div>
+
+      <div id="scene-warn" class="sc-warn-card" role="alert" hidden>
+        <div id="scene-warn-text"></div>
+        <button id="scene-reset-quick" type="button" class="sc-btn-sm">Đặt lại cảnh chuẩn</button>
+      </div>
+
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span id="viewer-label" class="sc-card-label">Khung hình gần nhất</span>
+          <button id="live-btn" type="button" class="sc-live-toggle"><span class="sc-dot"></span><span>Xem trực tiếp</span></button>
+        </div>
+        <div class="sc-frame">
+          <img id="live-stream" alt="Video trực tiếp" hidden>
+          <img id="home-photo" alt="Ảnh từ camera" hidden>
+          <div id="home-empty" class="sc-empty-frame">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span id="home-empty-text">Chưa có ảnh sự kiện</span>
+          </div>
+          <div id="frame-badge" class="sc-frame-badge" hidden></div>
+        </div>
+      </section>
+
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span class="sc-card-label">Chế độ canh gác</span>
+          <span id="mode-pill" class="sc-mode-pill">Vắng nhà</span>
+        </div>
+        <div class="sc-modes" role="radiogroup" aria-label="Chế độ canh gác">
+          <button type="button" class="sc-mode-btn" data-mode="disarmed">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="5" y1="5" x2="19" y2="19"/></svg>
+            <span>Tắt</span>
+          </button>
+          <button type="button" class="sc-mode-btn" data-mode="home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+            <span>Ở nhà</span>
+          </button>
+          <button type="button" class="sc-mode-btn" data-mode="away">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Vắng nhà</span>
+          </button>
+          <button type="button" class="sc-mode-btn" data-mode="night">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span>Ban đêm</span>
+          </button>
+        </div>
+        <p id="mode-hint" class="sc-mode-hint"></p>
+      </section>
+
+      <section class="sc-actions">
+        <button id="btn-silence" type="button" class="sc-act sc-act-danger">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          <span>Tắt còi</span>
+        </button>
+        <button id="btn-test" type="button" class="sc-act sc-act-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <span>Thử còi 3s</span>
+        </button>
+        <button id="btn-go-zone" type="button" class="sc-act sc-act-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/></svg>
+          <span>Vùng cấm</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- TAB 2: NGƯỜI QUEN -->
+    <div id="tab-faces" hidden>
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span class="sc-card-label">Thêm người quen</span>
+          <span id="q-count" class="sc-mode-pill">0 / 12 ảnh</span>
+        </div>
+        <p class="sc-hint">Nhập tên rồi chọn 2–12 ảnh rõ mặt từ điện thoại hoặc chụp trực tiếp từ camera OV3660.</p>
+        <input id="face-name" class="sc-input" type="text" maxlength="40" placeholder="Tên người quen (ví dụ: An, Mẹ, Bố…)">
+        <input id="face-picker" type="file" accept="image/*" multiple hidden>
+        <div class="sc-face-btns">
+          <button id="btn-pick-files" type="button" class="sc-btn sc-btn-primary">Chọn ảnh / Camera ĐT</button>
+          <button id="btn-snap-cam" type="button" class="sc-btn">Chụp từ OV3660</button>
+        </div>
+        <div id="q-grid" class="sc-q-grid"></div>
+        <div id="face-msg" class="sc-inline" hidden></div>
+        <div class="sc-enroll-row">
+          <button id="btn-enroll" type="button" class="sc-btn sc-btn-primary" disabled>Đăng ký người quen</button>
+          <button id="btn-clear-q" type="button" class="sc-btn" hidden>Xóa chọn</button>
+        </div>
+        <div class="sc-tip">Mẹo: chụp 3–5 ảnh rõ mặt, đủ sáng, cách camera 1–1,5 m, mỗi ảnh chỉ có 1 người.</div>
+      </section>
+
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span class="sc-card-label">Danh sách đã đăng ký</span>
+          <button id="btn-reload-faces" type="button" class="sc-mini-btn">0 người · Làm mới</button>
+        </div>
+        <div id="people-box"></div>
+      </section>
+    </div>
+
+    <!-- TAB 3: SỰ KIỆN -->
+    <div id="tab-events" hidden>
+      <section id="ev-preview-card" class="sc-card" hidden>
+        <div class="sc-card-head">
+          <span class="sc-card-label">Ảnh bằng chứng</span>
+          <span id="ev-preview-time" class="sc-mono"></span>
+        </div>
+        <div class="sc-frame">
+          <img id="ev-preview-img" alt="Ảnh sự kiện đã chọn">
+          <div id="ev-preview-badge" class="sc-frame-badge"></div>
+        </div>
+      </section>
+
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span class="sc-card-label">Lịch sử sự kiện</span>
+          <span id="ev-count" class="sc-count">0 mục</span>
+        </div>
+        <div class="sc-filters">
+          <button type="button" class="sc-filter active" data-filter="all">Tất cả</button>
+          <button type="button" class="sc-filter" data-filter="alert">Cảnh báo</button>
+          <button type="button" class="sc-filter" data-filter="person">Có người</button>
+          <button type="button" class="sc-filter" data-filter="pet">Thú nuôi</button>
+        </div>
+        <ul id="ev-list" class="sc-events"></ul>
+      </section>
+    </div>
+
+    <!-- TAB 4: CÀI ĐẶT & VÙNG CẤM -->
+    <div id="tab-settings" hidden>
+      <section class="sc-card">
+        <div class="sc-card-head">
+          <span class="sc-card-label">Vùng cấm (khu vực ưu tiên)</span>
+          <button id="btn-open-zone" type="button" class="sc-mini-btn sc-mini-primary">Mở khung vẽ</button>
+        </div>
+        <p id="zone-desc" class="sc-hint">Bất kỳ ai bước vào vùng cấm (kể cả người quen) đều sẽ kích hoạt cảnh báo nhanh.</p>
+        <div id="zone-editor" hidden>
+          <p class="sc-hint">Kéo ngón tay từ góc trên đến góc dưới trên ảnh để khoanh vùng cấm.</p>
+          <div id="zone-draw" class="sc-draw">
+            <img id="zone-img" alt="Ảnh vẽ vùng cấm" draggable="false">
+            <span id="zone-rect" class="sc-boundary" hidden></span>
+          </div>
+          <div class="sc-editor-actions">
+            <button id="btn-save-zone" type="button" class="sc-btn sc-btn-primary">Lưu vùng</button>
+            <button id="btn-del-zone" type="button" class="sc-btn">Xóa vùng</button>
+            <button id="btn-close-zone" type="button" class="sc-btn">Đóng</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sc-card">
+        <div class="sc-card-head"><span class="sc-card-label">Kết nối &amp; Tiện ích</span></div>
+        <div class="sc-setting-row">
+          <div>
+            <div class="sc-setting-title">Học lại khung cảnh chuẩn</div>
+            <div class="sc-setting-sub">Dùng sau khi xoay góc lắp camera hoặc thay đổi đèn.</div>
+          </div>
+          <button id="btn-reset-ref" type="button" class="sc-mini-btn">Đặt lại</button>
+        </div>
+        <div id="android-setup-row" class="sc-setting-row" hidden>
+          <div>
+            <div class="sc-setting-title">Đổi máy chủ (Wi-Fi LAN / 4G)</div>
+            <div id="server-url-label" class="sc-setting-sub">Kết nối trực tiếp không cần Tailscale</div>
+          </div>
+          <button id="btn-open-setup" type="button" class="sc-mini-btn sc-mini-primary">Thiết lập</button>
+        </div>
+        <div class="sc-setting-row">
+          <div>
+            <div class="sc-setting-title">Đăng xuất phiên hiện tại</div>
+            <div class="sc-setting-sub">Xóa phiên đăng nhập trên thiết bị này.</div>
+          </div>
+          <button id="btn-logout" type="button" class="sc-mini-btn sc-mini-del">Đăng xuất</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM NAVIGATION BAR -->
+    <nav class="sc-nav" role="tablist" aria-label="Điều hướng chính">
+      <button type="button" class="sc-nav-btn active" data-tab="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        <span>Trang chủ</span>
+      </button>
+      <button type="button" class="sc-nav-btn" data-tab="faces">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Người quen</span>
+        <span id="nav-faces-badge" class="sc-nav-badge" hidden>0</span>
+      </button>
+      <button type="button" class="sc-nav-btn" data-tab="events">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Sự kiện</span>
+      </button>
+      <button type="button" class="sc-nav-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        <span>Cài đặt</span>
+      </button>
+    </nav>
+  </div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Smart Cam OV3660",
+  "short_name": "Smart Cam",
+  "start_url": "/mobile",
+  "display": "standalone",
+  "background_color": "#0b1316",
+  "theme_color": "#0b1316"
+}
