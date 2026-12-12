@@ -1,11 +1,13 @@
 package com.ov3660.smartcam;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -51,6 +53,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ACTIVE_URL = "active_url";
     private static final String DEMO_URL = "file:///android_asset/demo/index.html";
     private static final int REQ_FILE_CHOOSER = 1001;
+    private static final int REQ_NOTIF_PERM = 1002;
 
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -375,6 +378,38 @@ public class MainActivity extends Activity {
         errorPanel.setVisibility(View.GONE);
         webView.setVisibility(View.VISIBLE);
         webView.loadUrl(base + "/mobile");
+        ensureNotificationsAndStart();
+    }
+
+    private boolean hasNotifPermission() {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void ensureNotificationsAndStart() {
+        AlertMonitorService.ensureChannels(this);
+        boolean enabled = prefs.getBoolean(AlertMonitorService.KEY_ALERTS_ENABLED, true);
+        if (!enabled || inDemoMode || activeBaseUrl.isEmpty()) {
+            AlertMonitorService.stopMonitor(this);
+            return;
+        }
+        if (!hasNotifPermission()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
+            }
+            return;
+        }
+        AlertMonitorService.startMonitor(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF_PERM && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (prefs.getBoolean(AlertMonitorService.KEY_ALERTS_ENABLED, true) && !inDemoMode && !activeBaseUrl.isEmpty()) {
+                AlertMonitorService.startMonitor(this);
+            }
+        }
     }
 
     private void showSetup(String msg) {
@@ -495,6 +530,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openSetup() {
             main.post(() -> showSetup(""));
+        }
+
+        @JavascriptInterface
+        public boolean isAlertsEnabled() {
+            return prefs.getBoolean(AlertMonitorService.KEY_ALERTS_ENABLED, true);
+        }
+
+        @JavascriptInterface
+        public boolean setAlertsEnabled(boolean enabled) {
+            prefs.edit().putBoolean(AlertMonitorService.KEY_ALERTS_ENABLED, enabled).apply();
+            main.post(() -> {
+                if (enabled) ensureNotificationsAndStart();
+                else AlertMonitorService.stopMonitor(MainActivity.this);
+            });
+            return enabled;
+        }
+
+        @JavascriptInterface
+        public void testNotification() {
+            main.post(() -> {
+                if (!hasNotifPermission()) {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
+                    }
+                    return;
+                }
+                AlertMonitorService.postTestNotification(MainActivity.this);
+            });
         }
     }
 }
