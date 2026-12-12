@@ -60,6 +60,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           <span>Giám sát</span>
         </button>
+        <button type="button" class="tab" data-tab="recordings" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Ghi hình</span>
+          <span id="rec-tab-dot" class="rec-tab-dot" hidden></span>
+        </button>
         <button type="button" class="tab" data-tab="faces" role="tab" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Người quen</span>
@@ -98,6 +103,9 @@
                 <button id="live" type="button" class="btn btn-outline">
                   <span class="live-dot"></span><span>Xem trực tiếp</span>
                 </button>
+                <button id="quick-rec" type="button" class="btn btn-outline">
+                  <span class="rec-dot"></span><span>Ghi hình</span>
+                </button>
                 <button id="jump-zone" type="button" class="btn btn-ghost">Vùng cấm</button>
               </div>
             </div>
@@ -129,11 +137,11 @@
                 </button>
                 <button type="button" class="mode-btn" data-mode="away">
                   <span class="mode-title">Vắng nhà</span>
-                  <span class="mode-desc">Bảo vệ đầy đủ (10 s)</span>
+                  <span class="mode-desc">Bảo vệ đầy đủ (2 s)</span>
                 </button>
                 <button type="button" class="mode-btn" data-mode="night">
                   <span class="mode-title">Ban đêm</span>
-                  <span class="mode-desc">Báo nhanh hơn (5 s)</span>
+                  <span class="mode-desc">Báo rất nhanh (1 s)</span>
                 </button>
               </div>
               <div class="action-row">
@@ -147,6 +155,7 @@
               <h3>Trạng thái nhanh</h3>
               <ul class="meta-list">
                 <li><span>Kết nối ESP32</span><strong id="signal">Đang kiểm tra…</strong></li>
+                <li><span>Ghi hình tự động</span><strong id="rec-quick-status">Chờ kết nối…</strong></li>
                 <li><span>Quy tắc bảo vệ</span><strong id="rule">—</strong></li>
                 <li><span>Thông báo gần nhất</span><strong id="delivery">Chưa có thông báo</strong></li>
               </ul>
@@ -162,8 +171,9 @@
             </div>
             <div id="event-filters" class="filter-pills" role="group" aria-label="Lọc sự kiện">
               <button type="button" class="filter-pill active" data-filter="all">Tất cả</button>
+              <button type="button" class="filter-pill" data-filter="stranger">Người lạ</button>
+              <button type="button" class="filter-pill" data-filter="known">Người quen</button>
               <button type="button" class="filter-pill" data-filter="alert">Cảnh báo</button>
-              <button type="button" class="filter-pill" data-filter="person">Có người</button>
               <button type="button" class="filter-pill" data-filter="pet">Thú nuôi</button>
             </div>
           </div>
@@ -173,6 +183,53 @@
               <tbody id="events"></tbody>
             </table>
           </div>
+        </section>
+      </div>
+
+      <!-- TAB 1B: GHI HÌNH & ẢNH NGƯỜI LẠ -->
+      <div id="panel-recordings" class="panel" hidden>
+        <section class="card">
+          <div class="card-head wrap-head">
+            <div>
+              <h2>Ghi hình liên tục khi có chuyển động</h2>
+              <p id="rec-summary" class="card-sub">Tự quay video MP4 khi có chuyển động (kèm 5 giây trước sự kiện) và tự chụp ảnh khi xác nhận người lạ.</p>
+            </div>
+            <div class="head-actions">
+              <button id="rec-auto-btn" type="button" class="btn btn-outline">Tự ghi: Đang bật</button>
+              <button id="rec-manual-btn" type="button" class="btn btn-primary"><span class="rec-dot"></span><span>Ghi ngay</span></button>
+              <button id="rec-refresh-btn" type="button" class="btn btn-ghost">Làm mới</button>
+            </div>
+          </div>
+
+          <div id="rec-player-wrap" class="rec-player-wrap" hidden>
+            <div class="rec-player-head">
+              <strong id="rec-player-title">Đang xem bản ghi</strong>
+              <div class="head-actions">
+                <a id="rec-download-link" class="btn btn-outline btn-sm" download>Tải về</a>
+                <button id="rec-player-close" type="button" class="btn btn-ghost btn-sm">Đóng</button>
+              </div>
+            </div>
+            <video id="rec-video" class="rec-video" controls playsinline hidden></video>
+            <img id="rec-photo-view" class="rec-photo-view" alt="Ảnh chụp người lạ" hidden>
+          </div>
+
+          <div class="rec-toolbar">
+            <div id="rec-filters" class="filter-pills" role="group" aria-label="Lọc bản ghi">
+              <button type="button" class="filter-pill rec-filter active" data-rec-filter="all">Tất cả video</button>
+              <button type="button" class="filter-pill rec-filter" data-rec-filter="stranger">Video có người lạ</button>
+              <button type="button" class="filter-pill rec-filter" data-rec-filter="photos">Ảnh chụp người lạ</button>
+            </div>
+            <span id="rec-disk-pill" class="pill">0 MB / 5 GB</span>
+          </div>
+
+          <div id="rec-list-wrap" class="scroll">
+            <table>
+              <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Thời lượng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <tbody id="rec-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="stranger-grid" class="stranger-grid" hidden></div>
         </section>
       </div>
 
@@ -200,8 +257,12 @@
                 <div class="upload-btns">
                   <button id="pick-photos" type="button" class="btn btn-primary">Chọn ảnh từ máy</button>
                   <button id="snap-camera" type="button" class="btn btn-outline">Chụp từ camera OV3660</button>
+                  <button id="toggle-face-cam" type="button" class="btn btn-ghost">Mở khung ngắm cam</button>
                 </div>
-                <p class="muted-xs">Cần 2–12 ảnh khác nhau của cùng 1 người · Ảnh lớn được tự nén gọn trước khi gửi</p>
+                <div id="face-cam-wrap" class="frame-box" style="margin-top:10px;max-height:260px" hidden>
+                  <img id="face-cam-stream" alt="Khung ngắm camera OV3660" style="width:100%;height:100%;object-fit:contain">
+                </div>
+                <p class="muted-xs">Cần 2–12 ảnh rõ mặt của cùng 1 người · Tự kiểm tra độ nét khuôn mặt ngay khi chọn/chụp</p>
               </div>
 
               <div class="queue-head">
@@ -211,17 +272,17 @@
               <div id="photo-queue" class="photo-queue"></div>
 
               <div class="tips-box">
-                <strong>Mẹo để nhận diện chính xác hơn:</strong>
+                <strong>Mẹo để đăng ký thành công ngay lần đầu:</strong>
                 <ul>
-                  <li>Mỗi ảnh chỉ có <strong>1 khuôn mặt rõ nét</strong>, đủ ánh sáng, không đeo khẩu trang.</li>
-                  <li>Nên chụp <strong>3–5 ảnh</strong> ở khoảng cách 1–1,5 m, đổi nhẹ góc mặt và biểu cảm.</li>
-                  <li>Ưu tiên nút <strong>Chụp từ camera OV3660</strong> để ảnh khớp đúng ống kính đang lắp.</li>
+                  <li>Mỗi ảnh chỉ có <strong>1 khuôn mặt rõ nét</strong>, đủ ánh sáng, nhìn thẳng, không đeo khẩu trang.</li>
+                  <li>Nếu chụp từ <strong>camera OV3660</strong>: bấm <strong>Mở khung ngắm cam</strong> rồi đứng <strong>gần 40–70 cm</strong> để mặt to rõ trong khung.</li>
+                  <li>Hoặc nhanh nhất: bấm <strong>Chọn ảnh từ máy</strong> tải lên 2–5 ảnh selfie rõ nét từ điện thoại/máy tính.</li>
                 </ul>
               </div>
 
               <div id="face-feedback" class="inline-alert" role="status" hidden></div>
 
-              <button id="enroll-submit" type="submit" class="btn btn-primary btn-full" disabled>Đăng ký người quen</button>
+              <button id="enroll-submit" type="submit" class="btn btn-primary btn-full">Đăng ký người quen</button>
             </form>
           </section>
 

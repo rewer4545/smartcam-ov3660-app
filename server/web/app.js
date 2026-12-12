@@ -22,6 +22,7 @@ const modeLabels = { disarmed: "Tắt bảo vệ", home: "Ở nhà", away: "Vắ
 
 let modes = {}, latest = [], zones = {}, zoneVersions = {}, editVersion = 0;
 let sceneIssues = {}, heartbeats = {}, people = [], peopleLoaded = false;
+let recordingsStatus = {}, recData = { status: {}, recordings: [], strangers: [] }, recFilter = "all";
 let editing = false, timer = 0, activeTab = "monitor", eventFilter = "all", pickedEvent = null;
 let liveMode = false, liveTimer = 0, liveRetryTimer = 0, liveBusy = false, image = null, imageURI = "", drag = null;
 let photoQueue = [], badPhotoIndex = null, avatarNonce = Date.now();
@@ -84,15 +85,17 @@ function guarded(fn) {
 }
 
 function switchTab(name) {
+  if (activeTab === "faces" && name !== "faces") stopFaceCam();
   activeTab = name;
   for (const btn of document.querySelectorAll(".tab")) {
     const on = btn.dataset.tab === name;
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   }
-  for (const id of ["monitor", "faces", "zone", "system"]) {
+  for (const id of ["monitor", "recordings", "faces", "zone", "system"]) {
     get("panel-" + id).hidden = id !== name;
   }
+  if (name === "recordings") guarded(refreshRecordings)();
   if (name === "faces") guarded(refreshFaces)();
   if (name === "zone") drawZone();
   if (name === "system") refreshDiagnostics();
@@ -225,8 +228,31 @@ function toggleLive() {
   connectMjpeg(cam);
 }
 
+function eventIdentity(row) {
+  const report = row.report || {};
+  const tracks = report.tracks || [];
+  const reasons = report.reasons || [];
+  const names = [];
+  for (const t of tracks) {
+    if (t.identity === "known" && t.name && !names.includes(t.name)) names.push(t.name);
+  }
+  const inZone = row.reason === "restricted_zone" || reasons.includes("restricted_zone");
+  const isStranger = row.reason === "unknown_person" || reasons.includes("unknown_person") || tracks.some(t => t.identity === "unknown");
+  const isKnown = row.stage === "known" || names.length > 0 || tracks.some(t => t.identity === "known");
+  if (isStranger) return { kind: "stranger", badge: inZone ? "Người lạ · Vùng cấm" : "Người lạ", names, inZone };
+  if (isKnown && row.reason !== "unverified_person") {
+    const label = names.length ? "Người quen (" + names.join(", ") + ")" : "Người quen";
+    return { kind: "known", badge: inZone ? label + " · Vùng cấm" : label, names, inZone };
+  }
+  if (row.reason === "unverified_person" || report.p2 === "person" || tracks.length > 0) {
+    return { kind: "unverified", badge: inZone ? "Vùng cấm · Chưa rõ mặt" : "Chưa rõ mặt", names, inZone };
+  }
+  return { kind: null, badge: "", names: [], inZone };
+}
+
 function eventTitle(row) {
   const report = row.report;
+  const id = eventIdentity(row);
   const stages = {
     pet_unchecked: "Thấy thú nuôi, thiếu ảnh xác minh",
     check: "Đang chụp kiểm tra",
@@ -235,16 +261,22 @@ function eventTitle(row) {
     verify: "Đang xác minh khuôn mặt",
     pre: "Cảnh báo trước khi bật còi",
     ring: "Đang bật còi báo động",
-    known: "Người quen · đã hủy báo động",
+    known: "Đã hủy báo động",
     stopped: "Chủ nhà đã tắt còi",
     done: "Đã hết thời lượng còi",
     expired: "Hết cửa sổ xử lý"
   };
   if (row.stage) {
     const base = row.source === "vision" && row.stage === "ring" ? "Cảnh báo qua điện thoại" : (stages[row.stage] || row.stage);
+    if (id.badge) return id.badge + " · " + base;
     return row.reason && reason[row.reason] ? base + " · " + reason[row.reason] : base;
   }
   if (report) {
+    if (id.badge) {
+      return !["pir", "retry", "vision"].includes(row.source) && report.alarm
+        ? "Mô phỏng · " + id.badge
+        : id.badge;
+    }
     if (report.alarm && !["pir", "retry", "vision"].includes(row.source)) {
       return "Mô phỏng · " + (report.reasons || []).map(k => reason[k] || k).join(", ");
     }
@@ -254,16 +286,21 @@ function eventTitle(row) {
 }
 
 function eventTone(row) {
-  if (["ring", "pre"].includes(row.stage)) return "red";
-  if (["verify", "unclassified"].includes(row.stage) || row.report?.p2 === "uncertain") return "amber";
-  if (row.stage === "known" || row.report?.p2 === "pet_only") return "green";
+  const id = eventIdentity(row);
+  if (id.kind === "stranger" || id.inZone || ["ring", "pre"].includes(row.stage)) return "red";
+  if (id.kind === "known") return "green";
+  if (id.kind === "unverified" || ["verify", "unclassified"].includes(row.stage) || row.report?.p2 === "uncertain") return "amber";
+  if (row.report?.p2 === "pet_only") return "green";
   return "slate";
 }
 
 function matchesFilter(row) {
+  const id = eventIdentity(row);
   if (eventFilter === "all") return true;
+  if (eventFilter === "stranger") return id.kind === "stranger" || id.kind === "unverified" || id.inZone;
+  if (eventFilter === "known") return id.kind === "known";
   if (eventFilter === "alert") return ["ring", "pre", "verify", "unclassified"].includes(row.stage) || !!row.report?.alarm;
-  if (eventFilter === "person") return row.report?.p2 === "person" || row.stage === "known";
+  if (eventFilter === "person") return !!id.kind || row.report?.p2 === "person" || row.stage === "known";
   if (eventFilter === "pet") return row.report?.p2 === "pet_only" || row.stage === "pet_unchecked";
   return true;
 }
@@ -327,6 +364,8 @@ function render() {
     ? log.deliveries.map(d => d.channel + " (" + (states[d.status] || d.status) + (d.error ? ": " + d.error : "") + ")").join(" · ")
     : "Chưa có thông báo nào";
 
+  renderRecordingQuickStatus(recordingsStatus[cam]);
+
   const body = get("events");
   body.replaceChildren();
   const visible = rows.filter(matchesFilter);
@@ -352,11 +391,22 @@ function render() {
     const tdRes = document.createElement("td");
     const wrap = document.createElement("span");
     wrap.className = "ev-cell";
+    const id = eventIdentity(row);
     const dot = document.createElement("span");
     dot.className = "tone tone-" + eventTone(row);
+    wrap.append(dot);
+    if (id.badge) {
+      const pill = document.createElement("span");
+      pill.className = "id-pill id-pill-" + (id.inZone && id.kind !== "known" ? "stranger" : id.kind);
+      pill.textContent = id.badge;
+      wrap.append(pill);
+    }
     const txt = document.createElement("span");
-    txt.textContent = eventTitle(row);
-    wrap.append(dot, txt);
+    const fullTitle = eventTitle(row);
+    txt.textContent = id.badge && fullTitle.startsWith(id.badge + " · ")
+      ? fullTitle.slice(id.badge.length + 3)
+      : (id.badge && fullTitle === id.badge ? "" : fullTitle);
+    if (txt.textContent) wrap.append(txt);
     tdRes.append(wrap);
     const tdLink = document.createElement("td");
     if (row.report) {
@@ -374,7 +424,8 @@ function render() {
 
 function showMonitorPhoto(uri, item) {
   const photo = get("event-photo"), ov = get("frame-overlay");
-  photo.src = uri; photo.hidden = false; get("empty").hidden = true;
+  photo.src = uri + (uri.includes("?") ? "&annotated=1" : "?annotated=1");
+  photo.hidden = false; get("empty").hidden = true;
   if (item) {
     ov.textContent = eventTitle(item); ov.hidden = false;
     get("imageinfo").textContent = "Sự kiện " + item.event + " · " + new Date(item.at * 1000).toLocaleTimeString("vi-VN");
@@ -385,6 +436,7 @@ async function refresh() {
   const data = await api("/console/events");
   latest = data.events; modes = data.modes; zones = data.zones;
   zoneVersions = data.zone_versions || {}; heartbeats = data.heartbeats; sceneIssues = data.scene_issues || {};
+  recordingsStatus = data.recordings_status || {};
   get("login").hidden = true; get("workspace").hidden = false; get("topbar-tools").hidden = false;
   const count = typeof data.people_count === "number" ? data.people_count : people.length;
   get("faces-badge").textContent = String(count);
@@ -397,8 +449,189 @@ async function refresh() {
   }
   render();
   if (!peopleLoaded) { peopleLoaded = true; refreshFaces().catch(() => {}); }
+  if (activeTab === "recordings") await refreshRecordings().catch(() => {});
   if (activeTab === "system") await refreshDiagnostics();
   if (!timer) timer = setInterval(guarded(refresh), 3500);
+}
+
+/* ---------- CONTINUOUS RECORDINGS & STRANGER PHOTOS ---------- */
+const recTriggers = { motion: "Chuyển động", pir: "Cảm biến PIR", stranger: "Người lạ", manual: "Thủ công" };
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  const m = Math.floor(s / 60), r = s % 60;
+  return m > 0 ? m + "p " + String(r).padStart(2, "0") + "s" : r + "s";
+}
+function fmtSize(bytes) {
+  if (!bytes) return "—";
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  return Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
+
+function renderRecordingQuickStatus(st) {
+  const recOn = !!(st && st.recording);
+  const autoOn = st ? !!st.auto_record : true;
+  const tabDot = get("rec-tab-dot");
+  if (tabDot) tabDot.hidden = !recOn;
+  const quickBtn = get("quick-rec");
+  if (quickBtn) {
+    quickBtn.classList.toggle("rec-on", recOn);
+    quickBtn.lastElementChild.textContent = recOn ? "Dừng ghi" : "Ghi hình";
+  }
+  const quickText = get("rec-quick-status");
+  if (quickText) {
+    if (!st) quickText.textContent = "Đang đồng bộ…";
+    else if (recOn) quickText.textContent = "● Đang ghi hình (" + fmtDuration(st.active_duration_s) + ")";
+    else if (autoOn && st.streaming) quickText.textContent = "Sẵn sàng (tự ghi khi có chuyển động)";
+    else if (autoOn) quickText.textContent = "Bật · đang chờ luồng từ ESP32";
+    else quickText.textContent = "Đã tắt tự ghi";
+  }
+}
+
+function openVideoPlayer(cam, rec) {
+  const url = "/console/recordings/video?camera=" + encodeURIComponent(cam) + "&id=" + encodeURIComponent(rec.id);
+  const video = get("rec-video"), img = get("rec-photo-view"), wrap = get("rec-player-wrap");
+  img.hidden = true; img.removeAttribute("src");
+  video.hidden = false;
+  video.src = url;
+  video.play().catch(() => {});
+  get("rec-player-title").textContent = "Video · " + new Date(rec.started_at * 1000).toLocaleString("vi-VN") + " (" + fmtDuration(rec.duration_s) + ")";
+  get("rec-download-link").href = url + "&download=1";
+  wrap.hidden = false;
+}
+
+function openPhotoPreview(cam, filename, titleText) {
+  const url = "/console/recordings/photo?camera=" + encodeURIComponent(cam) + "&file=" + encodeURIComponent(filename);
+  const video = get("rec-video"), img = get("rec-photo-view"), wrap = get("rec-player-wrap");
+  video.pause(); video.removeAttribute("src"); video.hidden = true;
+  img.hidden = false;
+  img.src = url;
+  get("rec-player-title").textContent = titleText || "Ảnh chụp người lạ";
+  get("rec-download-link").href = url + "&download=1";
+  wrap.hidden = false;
+}
+
+function renderRecordings() {
+  const cam = get("camera").value || "cam01";
+  const st = recData.status || {};
+  renderRecordingQuickStatus(st);
+  get("rec-disk-pill").textContent = (st.disk_mb || 0) + " MB / " + (st.max_gb || 5) + " GB";
+  const autoBtn = get("rec-auto-btn");
+  autoBtn.textContent = st.auto_record ? "Tự ghi: Đang bật" : "Tự ghi: Đang tắt";
+  autoBtn.classList.toggle("btn-primary", !!st.auto_record);
+  const manBtn = get("rec-manual-btn");
+  manBtn.classList.toggle("rec-on", !!st.recording);
+  manBtn.lastElementChild.textContent = st.recording ? "Dừng ghi (" + fmtDuration(st.active_duration_s) + ")" : "Ghi ngay";
+  get("rec-summary").textContent = st.recording
+    ? "Đang ghi hình liên tục (" + fmtDuration(st.active_duration_s) + ") · tự lưu ảnh nếu xác nhận có người lạ."
+    : (st.streaming ? "Stream Hub đang hoạt động · giữ sẵn 5s đệm RAM, tự ghi MP4 khi phát hiện chuyển động." : "Đang chờ kết nối luồng trực tiếp từ ESP32-S3.");
+
+  const listWrap = get("rec-list-wrap"), grid = get("stranger-grid");
+  if (recFilter === "photos") {
+    listWrap.hidden = true; grid.hidden = false;
+    grid.replaceChildren();
+    const snaps = recData.strangers || [];
+    if (!snaps.length) {
+      const p = document.createElement("p"); p.className = "muted"; p.textContent = "Chưa có ảnh người lạ nào được chụp.";
+      grid.append(p); return;
+    }
+    for (const s of snaps) {
+      const card = document.createElement("div"); card.className = "stranger-card";
+      const im = document.createElement("img");
+      im.src = "/console/recordings/photo?camera=" + encodeURIComponent(cam) + "&file=" + encodeURIComponent(s.filename);
+      im.alt = s.label || "Ảnh người lạ";
+      im.onclick = () => openPhotoPreview(cam, s.filename, (s.label || "Người lạ") + " · " + new Date(s.created_at * 1000).toLocaleString("vi-VN"));
+      const body = document.createElement("div"); body.className = "stranger-card-body";
+      const badge = document.createElement("span"); badge.className = "rec-badge-stranger"; badge.textContent = s.label || "Người lạ";
+      const meta = document.createElement("div"); meta.className = "stranger-card-meta"; meta.textContent = new Date(s.created_at * 1000).toLocaleString("vi-VN");
+      const acts = document.createElement("div"); acts.className = "stranger-card-actions";
+      const dl = document.createElement("a"); dl.className = "btn btn-outline btn-sm"; dl.textContent = "Tải ảnh";
+      dl.href = im.src + "&download=1"; dl.download = s.filename;
+      const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-ghost btn-sm"; del.textContent = "Xóa";
+      del.onclick = guarded(async () => {
+        if (!window.confirm("Xóa ảnh chụp người lạ này?")) return;
+        await api("/console/recordings/delete", { camera: cam, photo_id: s.id });
+        await refreshRecordings();
+      });
+      acts.append(dl, del);
+      body.append(badge, meta, acts);
+      card.append(im, body);
+      grid.append(card);
+    }
+    return;
+  }
+
+  listWrap.hidden = false; grid.hidden = true;
+  const tbody = get("rec-tbody");
+  tbody.replaceChildren();
+  const recs = (recData.recordings || []).filter(r => recFilter === "all" || !!r.stranger);
+  if (!recs.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 5; td.style.color = "#637b74";
+    td.textContent = recFilter === "stranger" ? "Chưa có video nào ghi nhận người lạ." : "Chưa có video ghi hình nào.";
+    tr.append(td); tbody.append(tr); return;
+  }
+  for (const r of recs) {
+    const tr = document.createElement("tr");
+    const tdTime = document.createElement("td"); tdTime.textContent = new Date(r.started_at * 1000).toLocaleString("vi-VN");
+    const tdTrig = document.createElement("td");
+    const tag = document.createElement("span"); tag.className = "src-tag"; tag.textContent = recTriggers[r.trigger] || r.trigger;
+    tdTrig.append(tag);
+    const tdDur = document.createElement("td");
+    tdDur.textContent = r.status === "recording" ? "Đang quay…" : fmtDuration(r.duration_s) + " · " + fmtSize(r.size_bytes);
+    const tdSt = document.createElement("td");
+    if (r.status === "recording") {
+      const b = document.createElement("span"); b.className = "rec-badge-live"; b.textContent = "● Đang ghi";
+      tdSt.append(b);
+    } else if (r.stranger) {
+      const b = document.createElement("span"); b.className = "rec-badge-stranger"; b.textContent = "Có người lạ";
+      tdSt.append(b);
+    } else {
+      tdSt.textContent = "Chuyển động";
+    }
+    const tdAct = document.createElement("td");
+    const acts = document.createElement("div"); acts.className = "rec-actions";
+    if (r.status === "ready") {
+      const play = document.createElement("button"); play.type = "button"; play.className = "btn btn-primary btn-sm"; play.textContent = "Phát";
+      play.onclick = () => openVideoPlayer(cam, r);
+      const dl = document.createElement("a"); dl.className = "btn btn-outline btn-sm"; dl.textContent = "Tải";
+      dl.href = "/console/recordings/video?camera=" + encodeURIComponent(cam) + "&id=" + encodeURIComponent(r.id) + "&download=1";
+      dl.download = r.filename;
+      acts.append(play, dl);
+    }
+    if (r.stranger_photo) {
+      const ph = document.createElement("button"); ph.type = "button"; ph.className = "btn btn-outline btn-sm"; ph.textContent = "Ảnh người lạ";
+      ph.onclick = () => openPhotoPreview(cam, r.stranger_photo, "Ảnh người lạ · " + new Date(r.started_at * 1000).toLocaleString("vi-VN"));
+      acts.append(ph);
+    }
+    if (r.status !== "recording") {
+      const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-ghost btn-sm"; del.textContent = "Xóa";
+      del.onclick = guarded(async () => {
+        if (!window.confirm("Xóa video ghi hình này?")) return;
+        await api("/console/recordings/delete", { camera: cam, id: r.id });
+        await refreshRecordings();
+      });
+      acts.append(del);
+    }
+    tdAct.append(acts);
+    tr.append(tdTime, tdTrig, tdDur, tdSt, tdAct);
+    tbody.append(tr);
+  }
+}
+
+async function refreshRecordings() {
+  const cam = get("camera").value || "cam01";
+  recData = await api("/console/recordings?camera=" + encodeURIComponent(cam));
+  recordingsStatus[cam] = recData.status || {};
+  renderRecordings();
+}
+
+async function controlRecording(action) {
+  const cam = get("camera").value || "cam01";
+  const res = await api("/console/recordings/control", { camera: cam, action });
+  recordingsStatus[cam] = res.status || {};
+  renderRecordingQuickStatus(res.status);
+  if (activeTab === "recordings") await refreshRecordings();
 }
 
 /* ---------- FAMILIAR FACES ---------- */
@@ -436,18 +669,30 @@ async function addFilesToQueue(fileList) {
   badPhotoIndex = null;
   const files = [...fileList].filter(f => f && (!f.type || f.type.startsWith("image/")));
   if (!files.length) { faceMessage("Hãy chọn tệp ảnh JPG hoặc PNG.", true); return; }
-  let skipped = 0;
+  let added = 0, rejectedMsg = "";
   for (const file of files) {
-    if (photoQueue.length >= 12) { skipped++; continue; }
+    if (photoQueue.length >= 12) break;
     try {
       const dataUrl = await compressImage(file);
+      const chk = await api("/console/faces/check", { image: dataUrl });
+      if (!chk.ok) {
+        rejectedMsg = (file.name ? file.name + ": " : "") + (chk.detail || "Ảnh chưa đạt chuẩn khuôn mặt.");
+        continue;
+      }
       photoQueue.push({ dataUrl, label: file.name || "Ảnh" });
-    } catch {
-      skipped++;
+      added++;
+    } catch (err) {
+      rejectedMsg = err.message || "Không đọc được tệp ảnh.";
     }
   }
   renderQueue();
-  if (skipped) faceMessage("Tối đa 12 ảnh cho mỗi người (một số ảnh thừa hoặc lỗi đã bỏ qua).", true);
+  if (added > 0 && !rejectedMsg) {
+    faceMessage("Đã thêm " + added + " ảnh đạt chuẩn khuôn mặt (tổng " + photoQueue.length + " ảnh).");
+  } else if (added > 0 && rejectedMsg) {
+    faceMessage("Đã thêm " + added + " ảnh đạt chuẩn · Bỏ qua ảnh chưa đạt: " + rejectedMsg, true);
+  } else if (rejectedMsg) {
+    faceMessage(rejectedMsg, true);
+  }
 }
 
 function renderQueue() {
@@ -474,26 +719,50 @@ function renderQueue() {
 }
 
 function updateEnrollButton() {
-  const nameOk = get("face-name").value.trim().length > 0;
-  get("enroll-submit").disabled = !(nameOk && photoQueue.length >= 2 && photoQueue.length <= 12);
+  const btn = get("enroll-submit");
+  if (!btn) return;
+  btn.disabled = false;
+}
+
+let faceCamOn = false;
+function stopFaceCam() {
+  faceCamOn = false;
+  const im = get("face-cam-stream"), wrap = get("face-cam-wrap"), btn = get("toggle-face-cam");
+  if (im) { im.onerror = null; im.removeAttribute("src"); }
+  if (wrap) wrap.hidden = true;
+  if (btn) btn.textContent = "Mở khung ngắm cam";
+}
+function toggleFaceCam() {
+  if (faceCamOn) { stopFaceCam(); return; }
+  const cam = get("camera").value || "cam01";
+  faceCamOn = true;
+  const im = get("face-cam-stream"), wrap = get("face-cam-wrap"), btn = get("toggle-face-cam");
+  wrap.hidden = false;
+  btn.textContent = "Đóng khung ngắm";
+  im.onerror = () => { if (faceCamOn) faceMessage("Đang chờ luồng camera OV3660 — đảm bảo ESP32 đang online.", true); };
+  im.src = "/console/stream?camera=" + encodeURIComponent(cam) + "&t=" + Date.now();
 }
 
 async function captureFromCamera() {
   if (photoQueue.length >= 12) { faceMessage("Đã đủ tối đa 12 ảnh.", true); return; }
-  const cam = get("camera").value;
-  if (!cam) return;
+  const cam = get("camera").value || "cam01";
   const btn = get("snap-camera");
-  btn.disabled = true; btn.textContent = "Đang chụp…";
+  btn.disabled = true; btn.textContent = "Đang chụp & kiểm tra…";
   faceMessage("");
   try {
-    const res = await fetch("/console/preview?camera=" + encodeURIComponent(cam) + "&t=" + Date.now(), { cache: "no-store" });
+    const res = await fetch("/console/preview?camera=" + encodeURIComponent(cam) + "&raw=1&t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) throw new Error("Camera chưa gửi khung hình mới. Hãy đảm bảo ESP32 đang bật và kết nối Wi-Fi.");
     const blob = await res.blob();
     const dataUrl = await compressImage(blob);
+    const chk = await api("/console/faces/check", { image: dataUrl });
+    if (!chk.ok) {
+      faceMessage("Chưa lưu ảnh vừa chụp — " + (chk.detail || "Ảnh chưa đạt chuẩn khuôn mặt."), true);
+      return;
+    }
     photoQueue.push({ dataUrl, label: "OV3660" });
     badPhotoIndex = null;
     renderQueue();
-    faceMessage("Đã thêm 1 ảnh trực tiếp từ camera OV3660 (tổng " + photoQueue.length + " ảnh).");
+    faceMessage("✓ " + (chk.detail || "Ảnh đạt chuẩn") + " (tổng " + photoQueue.length + " ảnh).");
   } catch (err) {
     faceMessage(err.message, true);
   } finally {
@@ -654,6 +923,7 @@ get("camera").onchange = guarded(async () => {
   editing = false; pickedEvent = null; get("stopinfo").textContent = "";
   if (liveMode) stopLive();
   render();
+  if (activeTab === "recordings") await refreshRecordings();
   if (activeTab === "system") await refreshDiagnostics();
 });
 
@@ -666,15 +936,44 @@ for (const btn of document.querySelectorAll(".mode-btn")) {
   });
 }
 
-for (const btn of document.querySelectorAll(".filter-pill")) {
+for (const btn of document.querySelectorAll("#event-filters .filter-pill")) {
   btn.onclick = () => {
     eventFilter = btn.dataset.filter;
-    for (const b of document.querySelectorAll(".filter-pill")) b.classList.toggle("active", b === btn);
+    for (const b of document.querySelectorAll("#event-filters .filter-pill")) b.classList.toggle("active", b === btn);
     render();
+  };
+}
+for (const btn of document.querySelectorAll(".rec-filter")) {
+  btn.onclick = () => {
+    recFilter = btn.dataset.recFilter;
+    for (const b of document.querySelectorAll(".rec-filter")) b.classList.toggle("active", b === btn);
+    renderRecordings();
   };
 }
 
 get("live").onclick = toggleLive;
+get("quick-rec").onclick = guarded(async () => {
+  const cam = get("camera").value || "cam01";
+  const on = !!(recordingsStatus[cam] && recordingsStatus[cam].recording);
+  await controlRecording(on ? "stop" : "start");
+  message(on ? "Đã dừng ghi hình và lưu video." : "Đã bắt đầu ghi hình trực tiếp.");
+});
+get("rec-manual-btn").onclick = guarded(async () => {
+  const on = !!(recData.status && recData.status.recording);
+  await controlRecording(on ? "stop" : "start");
+  message(on ? "Đã dừng ghi hình và lưu video." : "Đã bắt đầu ghi hình trực tiếp.");
+});
+get("rec-auto-btn").onclick = guarded(async () => {
+  const on = !!(recData.status && recData.status.auto_record);
+  await controlRecording(on ? "auto_off" : "auto_on");
+  message(on ? "Đã tắt tự ghi khi có chuyển động." : "Đã bật tự ghi liên tục khi có chuyển động.");
+});
+get("rec-refresh-btn").onclick = guarded(refreshRecordings);
+get("rec-player-close").onclick = () => {
+  const v = get("rec-video"); v.pause(); v.removeAttribute("src"); v.hidden = true;
+  const i = get("rec-photo-view"); i.removeAttribute("src"); i.hidden = true;
+  get("rec-player-wrap").hidden = true;
+};
 get("stop").onclick = guarded(async () => {
   await api("/console/silence", { camera: get("camera").value });
   get("stopinfo").textContent = "Đã gửi lệnh tắt còi & đèn. ESP32 thực thi ngay ở lượt hỏi tiếp theo.";
@@ -687,7 +986,7 @@ get("test").onclick = guarded(async () => {
 
 get("zone-refresh-img").onclick = guarded(async () => {
   const cam = get("camera").value;
-  const res = await fetch("/console/preview?camera=" + encodeURIComponent(cam) + "&t=" + Date.now(), { cache: "no-store" });
+  const res = await fetch("/console/preview?camera=" + encodeURIComponent(cam) + "&raw=1&t=" + Date.now(), { cache: "no-store" });
   if (!res.ok) throw new Error("Chưa có khung hình mới từ camera.");
   const url = URL.createObjectURL(await res.blob());
   const next = new Image();
@@ -717,10 +1016,11 @@ get("clear").onclick = guarded(async () => {
 get("diag-refresh").onclick = () => refreshDiagnostics();
 
 /* Face enrollment bindings */
-get("face-name").oninput = updateEnrollButton;
+get("face-name").oninput = get("face-name").onchange = updateEnrollButton;
 get("pick-photos").onclick = () => get("face-files").click();
 get("face-files").onchange = e => { if (e.target.files?.length) addFilesToQueue(e.target.files); e.target.value = ""; };
 get("snap-camera").onclick = captureFromCamera;
+get("toggle-face-cam").onclick = toggleFaceCam;
 get("clear-queue").onclick = () => { photoQueue = []; badPhotoIndex = null; faceMessage(""); renderQueue(); };
 
 const dropZone = get("drop-zone");
@@ -733,16 +1033,25 @@ dropZone.addEventListener("drop", e => {
 get("face-form").onsubmit = async e => {
   e.preventDefault();
   const name = get("face-name").value.trim();
-  if (!name || photoQueue.length < 2) return;
+  if (!name) {
+    faceMessage("Hãy nhập tên người quen vào ô phía trên trước khi đăng ký.", true);
+    get("face-name").focus();
+    return;
+  }
+  if (photoQueue.length < 2) {
+    faceMessage("Cần ít nhất 2 ảnh đạt chuẩn khuôn mặt để đăng ký (hiện có " + photoQueue.length + " ảnh).", true);
+    return;
+  }
   const btn = get("enroll-submit");
   btn.disabled = true; btn.textContent = "Đang kiểm tra & lưu khuôn mặt…";
-  faceMessage(""); badPhotoIndex = null; renderQueue();
+  faceMessage(""); badPhotoIndex = null;
   try {
     const res = await api("/console/faces", { name, images: photoQueue.map(p => p.dataUrl) });
     people = res.people || [];
     avatarNonce = Date.now();
     photoQueue = [];
     get("face-name").value = "";
+    stopFaceCam();
     renderQueue();
     renderPeople();
     faceMessage("Đã đăng ký \"" + res.person.name + "\" thành công từ " + res.person.samples + " ảnh! Có hiệu lực ngay.");
@@ -751,8 +1060,8 @@ get("face-form").onsubmit = async e => {
     if (err.data?.photo_index) { badPhotoIndex = err.data.photo_index; renderQueue(); }
     faceMessage(err.message, true);
   } finally {
+    btn.disabled = false;
     btn.textContent = "Đăng ký người quen";
-    updateEnrollButton();
   }
 };
 

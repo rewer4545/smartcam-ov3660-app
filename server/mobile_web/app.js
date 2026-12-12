@@ -2,9 +2,9 @@
 const $ = id => document.getElementById(id);
 const modeInfo = {
   disarmed: { label: "Tắt bảo vệ", hint: "Tắt bảo vệ: chỉ ghi nhận sự kiện, không bật còi." },
-  home: { label: "Ở nhà", hint: "Ở nhà: báo khi phát hiện người lạ mặt rõ hoặc vào vùng cấm." },
-  away: { label: "Vắng nhà", hint: "Vắng nhà: bảo vệ toàn diện, báo trước 10 giây rồi kêu còi." },
-  night: { label: "Ban đêm", hint: "Ban đêm: bảo vệ nhạy hơn, báo trước 5 giây rồi kêu còi." }
+  home: { label: "Ở nhà", hint: "Ở nhà: báo khi phát hiện người lạ mặt rõ hoặc vào vùng cấm (2 giây)." },
+  away: { label: "Vắng nhà", hint: "Vắng nhà: bảo vệ toàn diện, báo nhanh sau 2 giây rồi kêu còi." },
+  night: { label: "Ban đêm", hint: "Ban đêm: phản ứng tức thì, báo sau 1 giây rồi kêu còi." }
 };
 const stages = {
   pet_unchecked: "Đã thấy thú, thiếu ảnh chụp lại", check: "Đang chụp kiểm tra",
@@ -18,7 +18,7 @@ const sources = { pir: "Cảm biến PIR", serial: "Chụp tay", retry: "Chụp 
 const hasAndroid = typeof window.AndroidBridge === "object" && window.AndroidBridge !== null;
 let state = {}, activeTab = "home", camera = "cam01", pollTimer = 0;
 let liveMode = false, liveTimer = 0, liveRetry = 0, liveBusy = false, liveUrl = "";
-let eventFilter = "all", pickedId = null;
+let eventFilter = "all", pickedId = null, evSubMode = "videos", mobMedia = { status: {}, recordings: [], strangers: [] };
 let people = [], peopleLoaded = false, photoQueue = [], badIdx = null, avatarNonce = Date.now();
 let zoneRect = null, zoneVersion = 0, zonePhotoUrl = "", zoneReady = false, drag = null;
 
@@ -73,30 +73,69 @@ function showApp() {
   $("app-view").hidden = false;
   $("android-switch-btn").hidden = !hasAndroid;
   $("android-setup-row").hidden = !hasAndroid;
+  if ($("android-notif-row")) {
+    $("android-notif-row").hidden = !(hasAndroid && typeof window.AndroidBridge.isAlertsEnabled === "function");
+    refreshAndroidNotifBtn();
+  }
   if (hasAndroid) {
     $("server-url-label").textContent = location.origin;
   }
 }
 
+function refreshAndroidNotifBtn() {
+  if (!(hasAndroid && typeof window.AndroidBridge.isAlertsEnabled === "function")) return;
+  const on = !!window.AndroidBridge.isAlertsEnabled();
+  const btn = $("btn-toggle-alerts");
+  if (btn) {
+    btn.textContent = on ? "Đang bật" : "Đang tắt";
+    btn.classList.toggle("sc-mini-primary", on);
+  }
+  const sub = $("notif-status-sub");
+  if (sub) sub.textContent = on ? "Đang canh gác nền · tự báo ảnh người lạ & vùng cấm" : "Đã tắt thông báo nền trên điện thoại";
+}
+
+function mobIdentity(e) {
+  const names = e.known_names || [];
+  const reasons = e.reasons || [];
+  const inZone = e.reason === "restricted_zone" || reasons.includes("restricted_zone");
+  const kind = e.identity || (e.reason === "unknown_person" ? "stranger" : (e.stage === "known" ? "known" : (e.reason === "unverified_person" || e.label === "person" ? "unverified" : null)));
+  if (kind === "stranger") return { kind: "stranger", badge: inZone ? "Người lạ · Vùng cấm" : "Người lạ", inZone };
+  if (kind === "known") {
+    const label = names.length ? "Người quen (" + names.join(", ") + ")" : "Người quen";
+    return { kind: "known", badge: inZone ? label + " · Vùng cấm" : label, inZone };
+  }
+  if (kind === "unverified") return { kind: "unverified", badge: inZone ? "Vùng cấm · Chưa rõ mặt" : "Chưa rõ mặt", inZone };
+  return { kind: null, badge: "", inZone };
+}
+
 function titleOf(e) {
-  if (e.stage === "ring" && e.source === "vision") return "Cảnh báo qua điện thoại";
-  return stages[e.stage] || p2Labels[e.label] || "Đang xử lý";
+  const id = mobIdentity(e);
+  if (e.stage === "ring" && e.source === "vision") return (id.badge ? id.badge + " · " : "") + "Cảnh báo qua điện thoại";
+  if (e.stage) {
+    const st = e.stage === "known" ? "Đã hủy báo động" : (stages[e.stage] || e.stage);
+    return id.badge ? id.badge + " · " + st : st;
+  }
+  if (id.badge) return id.badge;
+  return p2Labels[e.label] || "Đang xử lý";
 }
 function toneOf(e) {
-  if (["ring", "pre"].includes(e.stage)) return "red";
-  if (["verify", "unclassified"].includes(e.stage) || e.label === "uncertain") return "amber";
-  if (e.stage === "known" || e.label === "pet_only") return "green";
+  const id = mobIdentity(e);
+  if (id.kind === "stranger" || id.inZone || ["ring", "pre"].includes(e.stage)) return "red";
+  if (id.kind === "known") return "green";
+  if (id.kind === "unverified" || ["verify", "unclassified"].includes(e.stage) || e.label === "uncertain") return "amber";
+  if (e.label === "pet_only") return "green";
   return "slate";
 }
 function fmtTime(ts) { return new Date(ts * 1000).toLocaleTimeString("vi-VN"); }
 
 function switchTab(tab) {
   if (tab !== "home" && liveMode) stopLive();
+  if (tab !== "faces") stopMobFaceCam();
   activeTab = tab;
   for (const b of document.querySelectorAll(".sc-nav-btn")) b.classList.toggle("active", b.dataset.tab === tab);
   for (const id of ["home", "faces", "events", "settings"]) $("tab-" + id).hidden = id !== tab;
   if (tab === "faces") loadFaces().catch(() => {});
-  if (tab === "events") renderEvents();
+  if (tab === "events") { renderEvents(); loadMobileMedia().catch(() => {}); }
 }
 
 window.__ovBack = function () {
@@ -183,7 +222,7 @@ function renderHomePhoto() {
   const ev = activePhotoEvent();
   const img = $("home-photo"), empty = $("home-empty"), badge = $("frame-badge");
   if (ev) {
-    const src = "/mobile/photo?camera=" + encodeURIComponent(camera) + "&event=" + encodeURIComponent(ev.id);
+    const src = "/mobile/photo?camera=" + encodeURIComponent(camera) + "&event=" + encodeURIComponent(ev.id) + "&annotated=1";
     if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
     img.hidden = false; empty.hidden = true;
     badge.textContent = titleOf(ev); badge.className = "sc-frame-badge"; badge.hidden = false;
@@ -233,15 +272,147 @@ function renderState() {
   navBadge.hidden = count === 0;
 
   renderHomePhoto();
-  if (activeTab === "events") renderEvents();
+  renderMobRecBar(state.recording);
+  if (activeTab === "events") {
+    renderEvents();
+    if (evSubMode !== "events") loadMobileMedia().catch(() => {});
+  }
+}
+
+/* ---------- MOBILE RECORDINGS & STRANGER GALLERY ---------- */
+const mobTriggers = { motion: "Chuyển động", pir: "PIR", stranger: "Người lạ", manual: "Thủ công" };
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(sec || 0)), m = Math.floor(s / 60), r = s % 60;
+  return m > 0 ? m + "p" + String(r).padStart(2, "0") + "s" : r + "s";
+}
+function fmtBytes(b) {
+  if (!b) return "";
+  return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+}
+function renderMobRecBar(st) {
+  const recOn = !!(st && st.recording);
+  const autoOn = st ? !!st.auto_record : true;
+  const el = $("mob-rec-status");
+  el.classList.toggle("on", recOn);
+  el.lastElementChild.textContent = recOn
+    ? "Đang ghi (" + fmtDur(st.active_duration_s) + ")"
+    : (autoOn ? "Tự ghi chuyển động" : "Tự ghi: Đang tắt");
+  $("mob-auto-btn").textContent = autoOn ? "Tự ghi: Bật" : "Tự ghi: Tắt";
+  const btn = $("mob-rec-btn");
+  btn.classList.toggle("on", recOn);
+  btn.textContent = recOn ? "Dừng ghi" : "Ghi ngay";
+}
+function switchEvSubMode(mode) {
+  evSubMode = mode;
+  for (const b of document.querySelectorAll(".sc-seg-btn")) b.classList.toggle("active", b.dataset.evMode === mode);
+  $("sub-media").hidden = mode === "events";
+  $("sub-events").hidden = mode !== "events";
+  if (mode === "events") {
+    renderEvents();
+  } else {
+    renderMobileMedia();
+    loadMobileMedia().catch(() => {});
+  }
+}
+function openMobVideo(r) {
+  const url = "/mobile/recordings/video?camera=" + encodeURIComponent(camera) + "&id=" + encodeURIComponent(r.id);
+  const v = $("mob-video"), im = $("mob-stranger-img");
+  im.hidden = true; im.removeAttribute("src");
+  v.hidden = false; v.src = url; v.play().catch(() => {});
+  $("mob-player-title").textContent = fmtTime(r.started_at) + " · " + fmtDur(r.duration_s);
+  $("mob-dl-link").href = url + "&download=1";
+  $("mob-player-card").hidden = false;
+}
+function openMobPhoto(filename, titleText) {
+  const url = "/mobile/recordings/photo?camera=" + encodeURIComponent(camera) + "&file=" + encodeURIComponent(filename);
+  const v = $("mob-video"), im = $("mob-stranger-img");
+  v.pause(); v.removeAttribute("src"); v.hidden = true;
+  im.hidden = false; im.src = url;
+  $("mob-player-title").textContent = titleText || "Ảnh người lạ";
+  $("mob-dl-link").href = url + "&download=1";
+  $("mob-player-card").hidden = false;
+}
+function renderMobileMedia() {
+  const st = mobMedia.status || {};
+  renderMobRecBar(st);
+  $("mob-disk-info").textContent = "Đã dùng " + (st.disk_mb || 0) + " MB / " + (st.max_gb || 5) + " GB · " +
+    (st.streaming ? "Stream Hub đang hoạt động" : "Đang chờ luồng từ ESP32");
+  const vList = $("mob-video-list"), sGrid = $("mob-stranger-grid");
+  if (evSubMode === "strangers") {
+    $("mob-media-heading").textContent = "Ảnh chụp người lạ (" + (mobMedia.strangers || []).length + ")";
+    vList.hidden = true; sGrid.hidden = false;
+    sGrid.replaceChildren();
+    const snaps = mobMedia.strangers || [];
+    if (!snaps.length) {
+      const p = document.createElement("p"); p.className = "sc-empty-list"; p.textContent = "Chưa có ảnh người lạ nào.";
+      sGrid.append(p); return;
+    }
+    for (const s of snaps) {
+      const item = document.createElement("div"); item.className = "sc-stranger-item";
+      const im = document.createElement("img");
+      im.src = "/mobile/recordings/photo?camera=" + encodeURIComponent(camera) + "&file=" + encodeURIComponent(s.filename);
+      im.alt = s.label || "Ảnh người lạ";
+      im.onclick = () => openMobPhoto(s.filename, (s.label || "Người lạ") + " · " + fmtTime(s.created_at));
+      const cap = document.createElement("div"); cap.className = "sc-stranger-cap";
+      const tag = document.createElement("div"); tag.className = "sc-stranger-tag"; tag.textContent = s.label || "Người lạ";
+      const tm = document.createElement("div"); tm.className = "sc-stranger-time"; tm.textContent = new Date(s.created_at * 1000).toLocaleString("vi-VN");
+      cap.append(tag, tm); item.append(im, cap); sGrid.append(item);
+    }
+    return;
+  }
+  $("mob-media-heading").textContent = "Video ghi hình (" + (mobMedia.recordings || []).length + ")";
+  vList.hidden = false; sGrid.hidden = true;
+  vList.replaceChildren();
+  const recs = mobMedia.recordings || [];
+  if (!recs.length) {
+    const p = document.createElement("p"); p.className = "sc-empty-list";
+    p.textContent = "Chưa có video nào. Hệ thống sẽ tự quay MP4 ngay khi có chuyển động.";
+    vList.append(p); return;
+  }
+  for (const r of recs) {
+    const li = document.createElement("li"); li.className = "sc-ev-row";
+    const dot = document.createElement("span");
+    dot.className = "sc-ev-dot " + (r.status === "recording" ? "amber" : (r.stranger ? "red" : "green"));
+    const body = document.createElement("div"); body.className = "sc-ev-body";
+    const t = document.createElement("div"); t.className = "sc-ev-title";
+    t.textContent = new Date(r.started_at * 1000).toLocaleString("vi-VN");
+    const meta = document.createElement("div"); meta.className = "sc-ev-meta";
+    meta.textContent = (mobTriggers[r.trigger] || r.trigger) + " · " +
+      (r.status === "recording" ? "Đang quay…" : fmtDur(r.duration_s) + " · " + fmtBytes(r.size_bytes));
+    body.append(t, meta);
+    li.append(dot, body);
+    if (r.stranger) {
+      const chip = document.createElement("span"); chip.className = "sc-rec-chip"; chip.textContent = "Người lạ";
+      li.append(chip);
+    }
+    if (r.status === "ready") {
+      li.onclick = () => openMobVideo(r);
+      const tag = document.createElement("span"); tag.className = "sc-ev-tag"; tag.textContent = "Phát";
+      li.append(tag);
+    }
+    vList.append(li);
+  }
+}
+async function loadMobileMedia() {
+  mobMedia = await api("/mobile/recordings?camera=" + encodeURIComponent(camera));
+  renderMobileMedia();
+}
+async function mobRecControl(action) {
+  const res = await api("/mobile/recordings/control", { camera, action });
+  state.recording = res.status;
+  renderMobRecBar(res.status);
+  if (activeTab === "events") loadMobileMedia().catch(() => {});
 }
 
 function renderEvents() {
   const all = state.events || [];
   const rows = all.filter(e => {
+    const id = mobIdentity(e);
     if (eventFilter === "all") return true;
+    if (eventFilter === "stranger") return id.kind === "stranger" || id.kind === "unverified" || id.inZone;
+    if (eventFilter === "known") return id.kind === "known";
     if (eventFilter === "alert") return ["ring", "pre", "verify", "unclassified"].includes(e.stage);
-    if (eventFilter === "person") return e.label === "person" || e.stage === "known";
+    if (eventFilter === "person") return !!id.kind || e.label === "person" || e.stage === "known";
     if (eventFilter === "pet") return e.label === "pet_only" || e.stage === "pet_unchecked";
     return true;
   });
@@ -250,7 +421,7 @@ function renderEvents() {
   if (ev) {
     $("ev-preview-card").hidden = false;
     $("ev-preview-time").textContent = fmtTime(ev.at);
-    $("ev-preview-img").src = "/mobile/photo?camera=" + encodeURIComponent(camera) + "&event=" + encodeURIComponent(ev.id);
+    $("ev-preview-img").src = "/mobile/photo?camera=" + encodeURIComponent(camera) + "&event=" + encodeURIComponent(ev.id) + "&annotated=1";
     $("ev-preview-badge").textContent = titleOf(ev);
   } else {
     $("ev-preview-card").hidden = true;
@@ -276,6 +447,13 @@ function renderEvents() {
     meta.className = "sc-ev-meta"; meta.textContent = fmtTime(e.at) + " · " + (sources[e.source] || e.source);
     body.append(t, meta);
     li.append(dot, body);
+    const id = mobIdentity(e);
+    if (id.kind) {
+      const chip = document.createElement("span");
+      chip.className = "sc-id-chip sc-id-" + (id.inZone && id.kind !== "known" ? "stranger" : id.kind);
+      chip.textContent = id.kind === "stranger" ? "Người lạ" : (id.kind === "known" ? "Người quen" : "Chưa rõ");
+      li.append(chip);
+    }
     if (e.photo) {
       const tag = document.createElement("span");
       tag.className = "sc-ev-tag"; tag.textContent = "Ảnh";
@@ -333,7 +511,7 @@ function renderQueue() {
   const n = photoQueue.length;
   $("q-count").textContent = n + " / 12 ảnh";
   $("btn-clear-q").hidden = n === 0;
-  $("btn-enroll").disabled = !($("face-name").value.trim() && n >= 2 && n <= 12);
+  $("btn-enroll").disabled = false;
   const grid = $("q-grid");
   grid.replaceChildren();
   photoQueue.forEach((src, i) => {
@@ -413,7 +591,7 @@ function closeZone() {
 async function openZone() {
   try {
     const z = (await api("/mobile/zone?camera=" + encodeURIComponent(camera))).zone;
-    let res = await fetch("/mobile/preview?camera=" + encodeURIComponent(camera) + "&t=" + Date.now(), { cache: "no-store" });
+    let res = await fetch("/mobile/preview?camera=" + encodeURIComponent(camera) + "&raw=1&t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) {
       const ev = activePhotoEvent();
       if (ev) res = await fetch("/mobile/photo?camera=" + encodeURIComponent(camera) + "&event=" + encodeURIComponent(ev.id), { cache: "no-store" });
@@ -470,6 +648,27 @@ for (const b of document.querySelectorAll(".sc-filter")) {
     renderEvents();
   };
 }
+for (const b of document.querySelectorAll(".sc-seg-btn")) b.onclick = () => switchEvSubMode(b.dataset.evMode);
+$("mob-rec-btn").onclick = async () => {
+  try {
+    const on = !!(state.recording && state.recording.recording);
+    await mobRecControl(on ? "stop" : "start");
+    toast(on ? "Đã dừng ghi hình và lưu video." : "Đã bắt đầu ghi hình trực tiếp.");
+  } catch (e) { toast(e.message, true); }
+};
+$("mob-auto-btn").onclick = async () => {
+  try {
+    const on = state.recording ? !!state.recording.auto_record : true;
+    await mobRecControl(on ? "auto_off" : "auto_on");
+    toast(on ? "Đã tắt tự ghi chuyển động." : "Đã bật tự ghi chuyển động.");
+  } catch (e) { toast(e.message, true); }
+};
+$("mob-media-refresh").onclick = () => loadMobileMedia().catch(e => toast(e.message, true));
+$("mob-player-close").onclick = () => {
+  const v = $("mob-video"); v.pause(); v.removeAttribute("src"); v.hidden = true;
+  const im = $("mob-stranger-img"); im.removeAttribute("src"); im.hidden = true;
+  $("mob-player-card").hidden = true;
+};
 $("cam-select").onchange = () => { camera = $("cam-select").value; pickedId = null; if (liveMode) stopLive(); poll(); };
 $("nudge-faces").onclick = () => switchTab("faces");
 $("live-btn").onclick = toggleLive;
@@ -495,40 +694,72 @@ async function doResetRef() {
 $("scene-reset-quick").onclick = doResetRef;
 $("btn-reset-ref").onclick = doResetRef;
 
-$("face-name").oninput = renderQueue;
+let mobFaceCamOn = false;
+function stopMobFaceCam() {
+  mobFaceCamOn = false;
+  const im = $("mob-face-cam"), wrap = $("mob-face-cam-wrap"), btn = $("btn-face-cam");
+  if (im) { im.onerror = null; im.removeAttribute("src"); }
+  if (wrap) wrap.hidden = true;
+  if (btn) btn.textContent = "Mở khung ngắm OV3660";
+}
+$("btn-face-cam").onclick = () => {
+  if (mobFaceCamOn) { stopMobFaceCam(); return; }
+  mobFaceCamOn = true;
+  $("mob-face-cam-wrap").hidden = false;
+  $("btn-face-cam").textContent = "Đóng khung ngắm";
+  const im = $("mob-face-cam");
+  im.onerror = () => { if (mobFaceCamOn) faceMsg("Đang chờ luồng từ OV3660…", true); };
+  im.src = "/mobile/stream?camera=" + encodeURIComponent(camera) + "&t=" + Date.now();
+};
+
+$("face-name").oninput = $("face-name").onchange = renderQueue;
 $("btn-pick-files").onclick = () => $("face-picker").click();
 $("face-picker").onchange = async e => {
   faceMsg(""); badIdx = null;
+  let added = 0, rej = "";
   for (const f of [...(e.target.files || [])]) {
     if (photoQueue.length >= 12) break;
-    try { photoQueue.push(await compressBlob(f)); } catch {}
+    try {
+      const dataUrl = await compressBlob(f);
+      const chk = await api("/mobile/faces/check", { image: dataUrl });
+      if (!chk.ok) { rej = chk.detail || "Ảnh chưa đạt chuẩn khuôn mặt."; continue; }
+      photoQueue.push(dataUrl); added++;
+    } catch (err) { rej = err.message || "Không đọc được ảnh."; }
   }
   e.target.value = ""; renderQueue();
+  if (added > 0 && !rej) faceMsg("✓ Đã thêm " + added + " ảnh đạt chuẩn (tổng " + photoQueue.length + " ảnh).");
+  else if (added > 0 && rej) faceMsg("Đã thêm " + added + " ảnh đạt · Bỏ qua ảnh chưa đạt: " + rej, true);
+  else if (rej) faceMsg(rej, true);
 };
 $("btn-snap-cam").onclick = async () => {
   if (photoQueue.length >= 12) { faceMsg("Đã đủ 12 ảnh.", true); return; }
   const btn = $("btn-snap-cam"); btn.disabled = true; btn.textContent = "Đang chụp…"; faceMsg("");
   try {
-    const res = await fetch("/mobile/preview?camera=" + encodeURIComponent(camera) + "&t=" + Date.now(), { cache: "no-store" });
+    const res = await fetch("/mobile/preview?camera=" + encodeURIComponent(camera) + "&raw=1&t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) throw new Error("Camera chưa có ảnh mới.");
-    photoQueue.push(await compressBlob(await res.blob()));
-    badIdx = null; renderQueue(); faceMsg("Đã chụp thêm 1 ảnh từ OV3660 (" + photoQueue.length + " ảnh).");
+    const dataUrl = await compressBlob(await res.blob());
+    const chk = await api("/mobile/faces/check", { image: dataUrl });
+    if (!chk.ok) { faceMsg("Chưa lưu ảnh vừa chụp — " + (chk.detail || "Ảnh chưa đạt chuẩn."), true); return; }
+    photoQueue.push(dataUrl);
+    badIdx = null; renderQueue(); faceMsg("✓ " + (chk.detail || "Ảnh đạt chuẩn") + " (" + photoQueue.length + " ảnh).");
   } catch (e) { faceMsg(e.message, true); } finally { btn.disabled = false; btn.textContent = "Chụp từ OV3660"; }
 };
 $("btn-clear-q").onclick = () => { photoQueue = []; badIdx = null; faceMsg(""); renderQueue(); };
 $("btn-enroll").onclick = async () => {
   const name = $("face-name").value.trim();
-  if (!name || photoQueue.length < 2) return;
-  const btn = $("btn-enroll"); btn.disabled = true; btn.textContent = "Đang kiểm tra & lưu…"; faceMsg(""); badIdx = null; renderQueue();
+  if (!name) { faceMsg("Hãy nhập tên người quen vào ô phía trên trước khi đăng ký.", true); $("face-name").focus(); return; }
+  if (photoQueue.length < 2) { faceMsg("Cần ít nhất 2 ảnh đạt chuẩn khuôn mặt (hiện có " + photoQueue.length + " ảnh).", true); return; }
+  const btn = $("btn-enroll"); btn.disabled = true; btn.textContent = "Đang kiểm tra & lưu…"; faceMsg(""); badIdx = null;
   try {
     const res = await api("/mobile/faces", { name, images: photoQueue });
     people = res.people || []; avatarNonce = Date.now(); photoQueue = []; $("face-name").value = "";
+    stopMobFaceCam();
     renderQueue(); renderPeople();
     faceMsg("Đã lưu \"" + res.person.name + "\" (" + res.person.samples + " ảnh). Có hiệu lực ngay!");
   } catch (e) {
     if (e.data?.photo_index) { badIdx = e.data.photo_index; renderQueue(); }
     faceMsg(e.message, true);
-  } finally { btn.textContent = "Đăng ký người quen"; renderQueue(); }
+  } finally { btn.disabled = false; btn.textContent = "Đăng ký người quen"; renderQueue(); }
 };
 $("btn-reload-faces").onclick = () => loadFaces().catch(e => toast(e.message, true));
 
@@ -536,6 +767,20 @@ if (hasAndroid) {
   $("android-switch-btn").onclick = () => window.AndroidBridge.openSetup();
   $("btn-open-setup").onclick = () => window.AndroidBridge.openSetup();
   $("login-setup-btn").onclick = () => window.AndroidBridge.openSetup();
+  if ($("btn-toggle-alerts") && typeof window.AndroidBridge.setAlertsEnabled === "function") {
+    $("btn-toggle-alerts").onclick = () => {
+      const next = !window.AndroidBridge.isAlertsEnabled();
+      window.AndroidBridge.setAlertsEnabled(next);
+      refreshAndroidNotifBtn();
+      toast(next ? "Đã bật thông báo đẩy nền trên điện thoại." : "Đã tắt thông báo đẩy nền.");
+    };
+  }
+  if ($("btn-test-notif") && typeof window.AndroidBridge.testNotification === "function") {
+    $("btn-test-notif").onclick = () => {
+      window.AndroidBridge.testNotification();
+      toast("Đã gửi thông báo thử lên thanh trạng thái Android.");
+    };
+  }
 }
 $("btn-logout").onclick = async () => {
   await fetch("/mobile/logout", { method: "POST" }).catch(() => {});

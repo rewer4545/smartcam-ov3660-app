@@ -94,6 +94,13 @@
           </div>
           <div id="frame-badge" class="sc-frame-badge" hidden></div>
         </div>
+        <div class="sc-rec-bar">
+          <span id="mob-rec-status" class="sc-rec-status"><span class="sc-rec-dot"></span><span>Tự ghi khi chuyển động</span></span>
+          <div class="sc-rec-btns">
+            <button id="mob-auto-btn" type="button" class="sc-mini-btn">Tự ghi: Bật</button>
+            <button id="mob-rec-btn" type="button" class="sc-mini-btn sc-rec-act">Ghi ngay</button>
+          </div>
+        </div>
       </section>
 
       <section class="sc-card">
@@ -152,13 +159,17 @@
           <button id="btn-pick-files" type="button" class="sc-btn sc-btn-primary">Chọn ảnh / Camera ĐT</button>
           <button id="btn-snap-cam" type="button" class="sc-btn">Chụp từ OV3660</button>
         </div>
+        <button id="btn-face-cam" type="button" class="sc-btn sc-full" style="margin-top:8px">Mở khung ngắm OV3660</button>
+        <div id="mob-face-cam-wrap" class="sc-frame" style="margin-top:8px" hidden>
+          <img id="mob-face-cam" alt="Khung ngắm OV3660">
+        </div>
         <div id="q-grid" class="sc-q-grid"></div>
         <div id="face-msg" class="sc-inline" hidden></div>
         <div class="sc-enroll-row">
-          <button id="btn-enroll" type="button" class="sc-btn sc-btn-primary" disabled>Đăng ký người quen</button>
+          <button id="btn-enroll" type="button" class="sc-btn sc-btn-primary">Đăng ký người quen</button>
           <button id="btn-clear-q" type="button" class="sc-btn" hidden>Xóa chọn</button>
         </div>
-        <div class="sc-tip">Mẹo: chụp 3–5 ảnh rõ mặt, đủ sáng, cách camera 1–1,5 m, mỗi ảnh chỉ có 1 người.</div>
+        <div class="sc-tip">Mẹo: nếu chụp từ OV3660 hãy mở khung ngắm và đứng gần 40–70 cm đủ sáng; hoặc chọn nhanh 2–5 ảnh selfie rõ mặt từ điện thoại.</div>
       </section>
 
       <section class="sc-card">
@@ -170,32 +181,66 @@
       </section>
     </div>
 
-    <!-- TAB 3: SỰ KIỆN -->
+    <!-- TAB 3: SỰ KIỆN & GHI HÌNH -->
     <div id="tab-events" hidden>
-      <section id="ev-preview-card" class="sc-card" hidden>
-        <div class="sc-card-head">
-          <span class="sc-card-label">Ảnh bằng chứng</span>
-          <span id="ev-preview-time" class="sc-mono"></span>
-        </div>
-        <div class="sc-frame">
-          <img id="ev-preview-img" alt="Ảnh sự kiện đã chọn">
-          <div id="ev-preview-badge" class="sc-frame-badge"></div>
-        </div>
-      </section>
+      <div class="sc-seg" role="tablist" aria-label="Chế độ xem lịch sử">
+        <button type="button" class="sc-seg-btn active" data-ev-mode="videos">Video ghi hình</button>
+        <button type="button" class="sc-seg-btn" data-ev-mode="strangers">Ảnh người lạ</button>
+        <button type="button" class="sc-seg-btn" data-ev-mode="events">Sự kiện AI</button>
+      </div>
 
-      <section class="sc-card">
-        <div class="sc-card-head">
-          <span class="sc-card-label">Lịch sử sự kiện</span>
-          <span id="ev-count" class="sc-count">0 mục</span>
-        </div>
-        <div class="sc-filters">
-          <button type="button" class="sc-filter active" data-filter="all">Tất cả</button>
-          <button type="button" class="sc-filter" data-filter="alert">Cảnh báo</button>
-          <button type="button" class="sc-filter" data-filter="person">Có người</button>
-          <button type="button" class="sc-filter" data-filter="pet">Thú nuôi</button>
-        </div>
-        <ul id="ev-list" class="sc-events"></ul>
-      </section>
+      <!-- SUB-VIEW: VIDEO & STRANGER MEDIA -->
+      <div id="sub-media">
+        <section id="mob-player-card" class="sc-card" hidden>
+          <div class="sc-card-head">
+            <span id="mob-player-title" class="sc-card-label">Đang xem bản ghi</span>
+            <div class="sc-rec-btns">
+              <a id="mob-dl-link" class="sc-mini-btn" download>Tải</a>
+              <button id="mob-player-close" type="button" class="sc-mini-btn">Đóng</button>
+            </div>
+          </div>
+          <video id="mob-video" class="sc-video" controls playsinline hidden></video>
+          <img id="mob-stranger-img" class="sc-video" alt="Ảnh chụp người lạ" hidden>
+        </section>
+
+        <section class="sc-card">
+          <div class="sc-card-head">
+            <span id="mob-media-heading" class="sc-card-label">Video ghi hình liên tục</span>
+            <button id="mob-media-refresh" type="button" class="sc-mini-btn">Làm mới</button>
+          </div>
+          <p id="mob-disk-info" class="sc-hint" style="margin-bottom:8px"></p>
+          <ul id="mob-video-list" class="sc-events"></ul>
+          <div id="mob-stranger-grid" class="sc-stranger-grid" hidden></div>
+        </section>
+      </div>
+
+      <!-- SUB-VIEW: AI EVENTS -->
+      <div id="sub-events" hidden>
+        <section id="ev-preview-card" class="sc-card" hidden>
+          <div class="sc-card-head">
+            <span class="sc-card-label">Ảnh bằng chứng</span>
+            <span id="ev-preview-time" class="sc-mono"></span>
+          </div>
+          <div class="sc-frame">
+            <img id="ev-preview-img" alt="Ảnh sự kiện đã chọn">
+            <div id="ev-preview-badge" class="sc-frame-badge"></div>
+          </div>
+        </section>
+
+        <section class="sc-card">
+          <div class="sc-card-head">
+            <span class="sc-card-label">Lịch sử sự kiện</span>
+            <span id="ev-count" class="sc-count">0 mục</span>
+          </div>
+          <div class="sc-filters">
+            <button type="button" class="sc-filter active" data-filter="all">Tất cả</button>
+            <button type="button" class="sc-filter" data-filter="stranger">Người lạ</button>
+            <button type="button" class="sc-filter" data-filter="known">Người quen</button>
+            <button type="button" class="sc-filter" data-filter="pet">Thú nuôi</button>
+          </div>
+          <ul id="ev-list" class="sc-events"></ul>
+        </section>
+      </div>
     </div>
 
     <!-- TAB 4: CÀI ĐẶT & VÙNG CẤM -->
@@ -228,6 +273,16 @@
             <div class="sc-setting-sub">Dùng sau khi xoay góc lắp camera hoặc thay đổi đèn.</div>
           </div>
           <button id="btn-reset-ref" type="button" class="sc-mini-btn">Đặt lại</button>
+        </div>
+        <div id="android-notif-row" class="sc-setting-row" hidden>
+          <div>
+            <div class="sc-setting-title">Thông báo đẩy khi khóa màn hình</div>
+            <div id="notif-status-sub" class="sc-setting-sub">Rung + báo ảnh người lạ ngay trên thanh thông báo Android</div>
+          </div>
+          <div class="sc-rec-btns">
+            <button id="btn-test-notif" type="button" class="sc-mini-btn">Thử</button>
+            <button id="btn-toggle-alerts" type="button" class="sc-mini-btn sc-mini-primary">Đang bật</button>
+          </div>
         </div>
         <div id="android-setup-row" class="sc-setting-row" hidden>
           <div>
