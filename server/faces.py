@@ -57,6 +57,16 @@ class Faces:
     def __init__(self):
         self.detector = cv2.FaceDetectorYN.create(*weights(YUNET), (320, 240), .80, .3, 100)
         self.encoder = cv2.FaceRecognizerSF.create(*weights(SFACE))
+        self._lock = threading.Lock()
+
+    def try_observe(self, image):
+        """Non-blocking observe for live stream overlay; yields immediately if alarm verification is busy."""
+        if image is None or not self._lock.acquire(blocking=False):
+            return None
+        try:
+            return self._observe_unlocked(image, calibrate=False)
+        finally:
+            self._lock.release()
 
     def aligned_quality(self, image, row):
         aligned = self.encoder.alignCrop(image, row)
@@ -67,6 +77,10 @@ class Faces:
         """Detect once per image. Measure size in original pixels and sharpness on the aligned face."""
         if image is None:
             return []
+        with self._lock:
+            return self._observe_unlocked(image, calibrate=calibrate)
+
+    def _observe_unlocked(self, image, *, calibrate=False):
         h, w = image.shape[:2]
         self.detector.setInputSize((w, h))
         _, found = self.detector.detect(image)
@@ -308,6 +322,49 @@ def enroll_via_api(root, name, images, *, face=None):
                 _ENROLL_ENGINE = Faces()
             engine = _ENROLL_ENGINE
         return enroll_person(root, name, images, face=engine, save_avatar=True)
+
+
+def check_face_via_api(image_item, *, face=None):
+    """Instant single-photo face quality check for interactive PC/mobile enrollment."""
+    global _ENROLL_ENGINE
+    raw = decode_image_item(image_item, 1)
+    image = decode(raw)
+    if image is None:
+        return {"ok": False, "reason": "decode_failed", "detail": "Không đọc được tệp ảnh (hãy chọn JPG/PNG)."}
+    h, w = image.shape[:2]
+    if max(h, w) > 1920:
+        scale = 1600.0 / max(h, w)
+        image = cv2.resize(image, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
+    with _ENROLL_LOCK:
+        engine = face
+        if engine is None:
+            if _ENROLL_ENGINE is None:
+                _ENROLL_ENGINE = Faces()
+            engine = _ENROLL_ENGINE
+        observations = engine.observe(image, calibrate=True)
+    if len(observations) == 0:
+        return {"ok": False, "reason": "no_face", "detail": "Không thấy khuôn mặt trong ảnh (hãy đứng gần 40–70 cm và nhìn thẳng camera)."}
+    if len(observations) > 1:
+        return {"ok": False, "reason": "multiple_faces", "detail": f"Phát hiện {len(observations)} khuôn mặt (chỉ chọn ảnh 1 người)."}
+    obs = observations[0]
+    wpx, hpx = obs.get("width_px", 0), obs.get("height_px", 0)
+    detail_score = obs.get("aligned_detail")
+    if "vector" not in obs:
+        code = obs.get("reason", "low_quality")
+        msg = REASON_VI.get(code, "Ảnh chưa đủ rõ.")
+        if code == "small_or_clipped":
+            msg = f"Khuôn mặt hơi nhỏ ({wpx}×{hpx} px, cần ≥{MIN_FACE} px) — hãy đứng gần OV3660 khoảng 40–70 cm hoặc dùng ảnh selfie điện thoại."
+        elif code == "blur_or_low_contrast":
+            msg = f"Ảnh hơi mờ hoặc thiếu sáng (độ nét {detail_score or 0:.0f}, cần ≥{int(MIN_DETAIL)}) — hãy bật thêm đèn, đứng gần 40–70 cm hoặc chọn ảnh từ điện thoại."
+        return {"ok": False, "reason": code, "detail": msg, "width_px": wpx, "height_px": hpx, "aligned_detail": detail_score}
+    return {
+        "ok": True,
+        "reason": "clear",
+        "detail": f"Ảnh đạt chuẩn khuôn mặt ({wpx}×{hpx} px, độ nét tốt).",
+        "width_px": wpx,
+        "height_px": hpx,
+        "aligned_detail": detail_score,
+    }
 
 
 def main():

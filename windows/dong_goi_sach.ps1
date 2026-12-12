@@ -1,4 +1,4 @@
-﻿# Đóng gói bản nộp sạch: không gồm .venv, node_modules, __pycache__, dữ liệu tạm hay đường dẫn cá nhân.
+# Đóng gói bản nộp sạch: không gồm .venv, node_modules, __pycache__, dữ liệu tạm hay đường dẫn cá nhân.
 param(
     [string]$OutZip = ''
 )
@@ -11,6 +11,7 @@ if (-not $OutZip) {
 $excludeDirs = @('.venv', 'node_modules', '__pycache__', '.git')
 $excludeRelPaths = @(
     'server/captures',
+    'server/recordings',
     'server/state',
     'integrations/mosquitto/passwords',
     'integrations/mosquitto/mosquitto.db',

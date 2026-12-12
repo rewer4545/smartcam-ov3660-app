@@ -177,8 +177,8 @@ def handle_mobile(handler):
         if handler.headers.get_content_type() != "application/json":
             reply(handler, 415, {"error": "expected_json"})
             return True
-        max_body = 8 * 1024 * 1024 if path == "/mobile/faces" else 4096
-        if path == "/mobile/faces":
+        max_body = 8 * 1024 * 1024 if path in ("/mobile/faces", "/mobile/faces/check") else 4096
+        if path in ("/mobile/faces", "/mobile/faces/check"):
             try:
                 handler.connection.settimeout(30)
             except OSError:
@@ -217,7 +217,7 @@ def handle_mobile(handler):
     cam = query.get("camera", [os.getenv("CAMERA_ID") or "cam01"])[0]
     if handler.command == "POST" and isinstance(payload, dict) and "camera" in payload:
         cam = payload.get("camera", "")
-    if path not in ("/mobile/faces", "/mobile/faces/avatar", "/mobile/faces/delete"):
+    if path not in ("/mobile/faces", "/mobile/faces/avatar", "/mobile/faces/delete", "/mobile/faces/check"):
         if not isinstance(cam, str) or not re.fullmatch(SEGMENT, cam) or RESERVED.fullmatch(cam):
             reply(handler, 400, {"error": "invalid_camera"})
             return True
@@ -234,6 +234,8 @@ def handle_mobile(handler):
         snap["cameras"] = _cameras(store)
         snap["zone"] = store.zone_state(cam)
         snap["people_count"] = len(people)
+        recorder = getattr(handler.server, "recorder", None)
+        snap["recording"] = recorder.hub(cam).status() if recorder else None
         reply(handler, 200, snap)
     elif handler.command == "GET" and path == "/mobile/photo":
         event = query.get("event", [""])[0]
@@ -247,10 +249,27 @@ def handle_mobile(handler):
         if not photo or not re.fullmatch(r"[0-9]{2}\.jpg", photo) or not target.resolve().is_relative_to(store.output) or not target.is_file():
             reply(handler, 404, {"error": "no_photo"})
         else:
-            reply(handler, 200, target.read_bytes(), "image/jpeg")
+            if query.get("annotated", ["0"])[0] == "1":
+                from recorder import render_event_photo
+                data = render_event_photo(target.parent, photo)
+            else:
+                data = target.read_bytes()
+            reply(handler, 200, data, "image/jpeg")
     elif handler.command == "GET" and path == "/mobile/preview":
+        is_raw = query.get("raw", ["0"])[0] == "1"
         monitor = getattr(handler.server, "scene", None)
-        photo = monitor.preview(cam) if monitor else None
+        recorder = getattr(handler.server, "recorder", None)
+        photo = None
+        if not is_raw and recorder is not None:
+            hub_prev = recorder.latest_preview(cam, raw=False)
+            if hub_prev:
+                photo = (hub_prev[0], hub_prev[1])
+        if not photo and monitor is not None:
+            photo = monitor.preview(cam)
+        if not photo and recorder is not None:
+            hub_prev = recorder.latest_preview(cam, raw=is_raw)
+            if hub_prev:
+                photo = (hub_prev[0], hub_prev[1])
         if photo:
             reply(handler, 200, photo[0], "image/jpeg", {"X-Frame-Id": photo[1]})
         else:
@@ -304,6 +323,15 @@ def handle_mobile(handler):
         else:
             monitor.reset(cam)
             reply(handler, 200, {"ok": True})
+    elif handler.command == "POST" and path == "/mobile/faces/check":
+        from faces import EnrollmentError, check_face_via_api
+        try:
+            res = check_face_via_api(payload.get("image"), face=getattr(handler.server, "enroll_faces", None))
+            reply(handler, 200, res)
+        except EnrollmentError as exc:
+            reply(handler, 200, {"ok": False, "reason": exc.reason, "detail": str(exc)})
+        except (ValueError, OSError, RuntimeError) as exc:
+            reply(handler, 500, {"error": "check_failed", "detail": str(exc)})
     elif handler.command == "POST" and path == "/mobile/faces":
         from faces import EnrollmentError, enroll_via_api, list_people
         try:
@@ -327,6 +355,53 @@ def handle_mobile(handler):
             reply(handler, 404, {"error": "person_not_found", "detail": "Không tìm thấy người quen này."})
         except EnrollmentError as exc:
             reply(handler, 400, {"error": exc.reason, "detail": str(exc)})
+    elif handler.command == "GET" and path in ("/mobile/recordings", "/mobile/recordings/video", "/mobile/recordings/photo"):
+        recorder = getattr(handler.server, "recorder", None)
+        if recorder is None:
+            if path == "/mobile/recordings":
+                reply(handler, 200, {"status": {"streaming": False, "recording": False, "auto_record": False, "manual_recording": False, "disk_mb": 0, "max_gb": 5.0}, "recordings": [], "strangers": []})
+            else:
+                reply(handler, 404, {"error": "recorder_disabled"})
+        elif path == "/mobile/recordings":
+            reply(handler, 200, recorder.list_data(cam))
+        elif path == "/mobile/recordings/video":
+            from recorder import serve_media_file
+            target, mime = recorder.resolve_video(cam, query.get("id", [""])[0])
+            serve_media_file(handler, target, mime or "video/mp4", download=(query.get("download", ["0"])[0] == "1"))
+        else:
+            from recorder import serve_media_file
+            target = recorder.resolve_photo(cam, query.get("file", [""])[0])
+            serve_media_file(handler, target, "image/jpeg", download=(query.get("download", ["0"])[0] == "1"))
+    elif handler.command == "POST" and path in ("/mobile/recordings/control", "/mobile/recordings/delete"):
+        recorder = getattr(handler.server, "recorder", None)
+        if recorder is None:
+            reply(handler, 503, {"error": "recorder_disabled"})
+        elif path.endswith("/control"):
+            action = payload.get("action")
+            hub = recorder.hub(cam)
+            if action == "start":
+                hub.start_manual()
+            elif action == "stop":
+                hub.stop_manual()
+            elif action == "auto_on":
+                hub.set_auto_record(True)
+            elif action == "auto_off":
+                hub.set_auto_record(False)
+            else:
+                reply(handler, 400, {"error": "invalid_action"})
+                return True
+            reply(handler, 200, {"ok": True, "status": recorder.list_data(cam)["status"]})
+        else:
+            try:
+                if payload.get("photo_id"):
+                    recorder.delete_stranger_photo(cam, payload.get("photo_id"))
+                else:
+                    recorder.delete_recording(cam, payload.get("id"))
+                reply(handler, 200, {"ok": True})
+            except KeyError:
+                reply(handler, 404, {"error": "recording_not_found"})
+            except ValueError as exc:
+                reply(handler, 400, {"error": str(exc), "detail": "Không thể xóa khi bản ghi đang quay." if str(exc) == "recording_in_progress" else "Mã bản ghi không hợp lệ."})
     else:
         reply(handler, 404, {"error": "not_found"})
     return True

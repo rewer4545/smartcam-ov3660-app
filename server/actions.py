@@ -43,6 +43,7 @@ class Store(Guard):
         self.channels = tuple(channels)
         self.registration_lock = threading.Lock()
         self.heartbeats = {}
+        self.on_publish = None
         state.mkdir(parents=True, exist_ok=True)
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -145,14 +146,22 @@ class Store(Guard):
                    "index":decision["evidence_index"],"tracks":decision["tracks"]}
         outcome["preview"] = next((f["file"] for f in result["frames"] if f["status"]=="ok"),None)
         now = time.time()
+        live_event = False
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("INSERT OR IGNORE INTO events(camera,event,source,live,first) VALUES (?,?,?,0,?)",(cam,event,"archive",now))
             row = db.execute("SELECT * FROM events WHERE camera=? AND event=?",(cam,event)).fetchone()
             db.execute("UPDATE events SET report=? WHERE camera=? AND event=?",(json.dumps(outcome,ensure_ascii=False),cam,event))
             if effects and row["live"] and not row["silenced"] and 0<=now-row["first"]<=WINDOW:
+                live_event = True
                 self.decision(db,result,row,now)
                 self.queue(db,cam,event,"observation",dict(outcome,alarm=False),now)
+        hook = getattr(self, "on_publish", None)
+        if hook is not None and live_event:
+            try:
+                hook(result, effects)
+            except Exception as exc:
+                print(f"Recorder hook: {type(exc).__name__}: {exc}", flush=True)
 
     def command(self,camera):
         # Legacy firmware accepts a numeric TTL up to six seconds per response.

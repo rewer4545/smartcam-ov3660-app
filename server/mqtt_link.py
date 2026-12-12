@@ -15,13 +15,45 @@ def mqtt_command(store,camera,action,data,retained=False):
         raise ValueError("invalid command metadata")
     return store.operator(camera,action,data.get("value"),key,issued)
 
+def event_identity(row):
+    """Classify an event row into stranger / known / unverified plus any matched familiar names."""
+    report = row.get("report") or {}
+    tracks = report.get("tracks") or []
+    reasons = list(report.get("reasons") or [])
+    stage = row.get("stage")
+    reason = row.get("reason")
+    names = []
+    for t in tracks:
+        if t.get("identity") == "known" and t.get("name") and t["name"] not in names:
+            names.append(t["name"])
+    has_unknown = (
+        reason == "unknown_person"
+        or "unknown_person" in reasons
+        or any(t.get("identity") == "unknown" for t in tracks)
+    )
+    has_known = (stage == "known") or bool(names) or any(t.get("identity") == "known" for t in tracks)
+    if has_unknown:
+        ident = "stranger"
+    elif has_known and reason != "unverified_person":
+        ident = "known"
+    elif reason == "unverified_person" or report.get("p2") == "person" or bool(tracks):
+        ident = "unverified"
+    else:
+        ident = None
+    return ident, names, reasons
+
+
 def brief(store, camera):
     snap = store.dashboard(camera)
     events = []
     for row in snap["events"]:
         report = row["report"] or {}
-        events.append({"id":row["event"],"source":row["source"],"at":row["at"],"label":report.get("p2"),
-                       "stage":row["stage"],"reason":row["reason"],"photo":report.get("preview")})
+        ident, names, reasons = event_identity(row)
+        events.append({
+            "id": row["event"], "source": row["source"], "at": row["at"], "label": report.get("p2"),
+            "stage": row["stage"], "reason": row["reason"], "photo": report.get("preview"),
+            "identity": ident, "known_names": names, "reasons": reasons,
+        })
     snap["events"] = events
     return snap
 

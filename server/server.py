@@ -139,6 +139,12 @@ class CameraHandler(BaseHTTPRequestHandler):
         except (OSError,sqlite3.Error):
             self.reply(500,error="storage_error")
             return
+        recorder = getattr(self.server, "recorder", None)
+        if recorder is not None and source == "pir":
+            try:
+                recorder.notify_motion(camera, "pir")
+            except Exception:
+                pass
         self.reply(status, ok=True, path=path.relative_to(self.server.output).as_posix())
 
 
@@ -155,9 +161,23 @@ def serve(args, output, token, worker=None, control=None, mqtt=None):
         server.token = token.encode("ascii")
         server.output = output
         server.p2_worker = worker
+        recorder = None
         if control and worker:
             from scene import SceneMonitor
+            from recorder import RecordingManager
             server.scene = SceneMonitor(control,worker)
+            rec_root = getattr(args, "recordings", None) or (output.parent / "recordings")
+            recorder = RecordingManager(
+                control,
+                rec_root,
+                token=server.token,
+                scene=server.scene,
+                detector=getattr(worker.analyzer, "detector", None),
+                watch=getattr(worker.analyzer, "watch", None),
+                auto_pull=True,
+            )
+            server.recorder = recorder
+            control.on_publish = recorder.handle_publish
         finder = None
         if control and server.token != b"REPLACE_WITH_YOUR_CAMERA_TOKEN":
             from discovery import Discovery, DEFAULT_PORT
@@ -176,6 +196,8 @@ def serve(args, output, token, worker=None, control=None, mqtt=None):
         except KeyboardInterrupt:
             pass
         finally:
+            if recorder is not None:
+                recorder.stop()
             if finder is not None:
                 finder.stop()
 

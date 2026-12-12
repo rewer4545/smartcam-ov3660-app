@@ -5,9 +5,9 @@ import time
 
 MODES = ("disarmed", "home", "away", "night")
 HOLD = 30
-VERIFY = 12
+VERIFY = 5
 WINDOW = 45
-PRE = {"home": 5, "away": 10, "night": 5}
+PRE = {"home": 2, "away": 2, "night": 1}
 MAX_PET_AREA = 0.20
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS modes(camera TEXT PRIMARY KEY, mode TEXT DEFAULT 'away',
@@ -116,7 +116,7 @@ class Guard:
         self.operator(camera,"silence")
 
     def new_alarm(self, db, cam, root, inc, reason, evidence, idx, now, mode):
-        delay = 2 if reason == "restricted_zone" else PRE[mode]
+        delay = 1 if reason == "restricted_zone" else PRE[mode]
         ringing = now+delay
         if inc["stage"] == "pre":
             ringing = min(ringing,inc["ring_at"])
@@ -258,7 +258,7 @@ class Guard:
                     started = db.execute("SELECT 1 FROM events WHERE camera=? AND event=?",(camera,prior["ticket"])).fetchone()
                     if not started:
                         ticket = prior["ticket"]
-                elif not prior or (inc["stage"]!="check" and prior["ordinal"]<2 and (inc["stage"]=="pre" or now-inc["first"]>=10)):
+                elif not prior or (inc["stage"]!="check" and prior["ordinal"]<2 and (inc["stage"]=="pre" or now-inc["first"]>=max(2, VERIFY - 1))):
                     ticket = "r"+secrets.token_hex(10)
                     db.execute("INSERT INTO retries VALUES (?,?,?,?,?)",(camera,ticket,inc["event"],2 if prior else 1,now))
             return min(60000,int(light*1000)),min(60000,int(siren*1000)),ticket,setting["mode"],setting["revision"]

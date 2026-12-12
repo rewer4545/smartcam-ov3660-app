@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from actions import Store
+from guard import PRE, VERIFY
 from mqtt_link import mqtt_command
 from p2 import Analyzer,EventWorker
 from server import CameraHandler
@@ -110,15 +111,15 @@ class Workflow(unittest.TestCase):
                     self.burst(values,"serial" if name=="H" else "pir")
                     alarm=name in ("A","C") and mode!="disarmed"
                     l,s,_,_,_=self.poll();self.assertEqual(l>0,alarm);self.assertEqual(s,0)
-                    self.clock.now+=10.1;self.assertEqual(self.poll()[1]>0,alarm)
+                    self.clock.now+=PRE.get(mode, max(PRE.values()))+0.1;self.assertEqual(self.poll()[1]>0,alarm)
 
     def test_mask_hat_single_face_D_E_F_all_modes(self):
         for mode in ("away","night","home","disarmed"):
             for frames in ([96]*5,[128]*5,[96,64,96,96,96]):
                 self.store.silence("cam01");self.store.operator("cam01","arm_mode",mode);self.clock.now+=1
                 self.burst(frames);alarm=mode in ("away","night");self.assertEqual(self.poll()[0]>0,alarm)
-                self.clock.now+=12;self.assertEqual(self.poll()[1],0)
-                self.clock.now+=10.1;self.assertEqual(self.poll()[1]>0,alarm)
+                self.clock.now+=VERIFY;self.assertEqual(self.poll()[1],0)
+                self.clock.now+=PRE.get(mode, max(PRE.values()))+0.1;self.assertEqual(self.poll()[1]>0,alarm)
                 row=self.store.recent()[0]
                 self.assertEqual(row["report"]["tracks"][0]["identity"],"uncertain")
                 if alarm:self.assertEqual(row["reason"],"unverified_person")
@@ -158,7 +159,7 @@ class Workflow(unittest.TestCase):
         self.store.channels=("sms",)
         root=self.burst([160]*5)
         self.assertNotEqual(self.poll()[2],"-")
-        self.clock.now+=13
+        self.clock.now+=VERIFY+1
         self.assertEqual(self.poll()[:3],(0,0,"-"))
         row=next(r for r in self.store.recent() if r["event"]==root["event"])
         self.assertEqual((row["stage"],row["deliveries"]),("pet_unchecked",[]))
@@ -187,9 +188,9 @@ class Workflow(unittest.TestCase):
                 self.burst([224,224,retry_value,224,224],"retry",self.poll()[2])
                 root=next(r for r in self.store.recent() if r["event"]==first["event"])
                 self.assertEqual(root["stage"],expected)
-                self.clock.now+=12
+                self.clock.now+=VERIFY
                 self.assertEqual(self.poll()[1],0)
-                self.clock.now+=10
+                self.clock.now+=PRE["away"]+0.1
                 self.assertEqual(self.poll()[1]>0,expected=="verify")
                 self.store.silence("cam01")
                 self.clock.now+=61
@@ -199,24 +200,24 @@ class Workflow(unittest.TestCase):
         first=self.poll()[2];self.assertNotEqual(first,"-")
         self.assertEqual(self.upload(32,1,"retry","orphan"),409)
         self.burst([192]*5,"retry",first)  # a different location cannot clear the subject
-        self.clock.now+=12;self.assertEqual(self.poll()[1],0)
+        self.clock.now+=VERIFY;self.assertEqual(self.poll()[1],0)
         second=self.poll()[2];self.assertNotIn(second,("-",first))
-        self.burst([32]*5,"retry",second);self.clock.now+=11
+        self.burst([32]*5,"retry",second);self.clock.now+=PRE["away"]+1
         self.assertEqual(self.poll()[1],0)
         root=next(r for r in self.store.recent() if r["event"]=="event1")
         self.assertEqual(root["stage"],"known")
         self.assertEqual(self.upload(32,1,"retry",second),409)
 
     def test_silence_hold_cutoff_and_offline_restore(self):
-        self.burst([64]*5);self.clock.now+=10.1
+        self.burst([64]*5);self.clock.now+=PRE["away"]+0.1
         self.assertGreater(self.poll()[1],29000)
         self.clock.now+=15;self.assertGreater(self.poll()[1],14000)
         fresh=Store(self.store.path.parent,self.out);self.assertEqual(fresh.mode("cam01"),"away")
         fresh.silence("cam01");self.assertEqual(self.poll()[1],0)
-        self.burst([64]*5);self.clock.now+=10
+        self.burst([64]*5);self.clock.now+=PRE["away"]
         self.assertGreater(self.poll()[1],29000)
         self.clock.now+=31;self.assertEqual(self.poll()[1],0)
-        self.burst([64]*5);self.store.silence("cam01");self.clock.now+=11
+        self.burst([64]*5);self.store.silence("cam01");self.clock.now+=PRE["away"]+1
         self.assertEqual(self.poll()[1],0)
 
     def test_command_expiry_idempotency_and_stop(self):

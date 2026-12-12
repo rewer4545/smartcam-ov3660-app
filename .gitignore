@@ -10,6 +10,7 @@ integrations/phone/lib/
 integrations/mosquitto/passwords
 integrations/mosquitto/mosquitto.db
 server/captures/
+server/recordings/
 server/state/
 *.exe
 *.o

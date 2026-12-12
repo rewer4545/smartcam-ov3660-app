@@ -223,6 +223,30 @@ class FacesApiTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(data["people"], [])
 
+    def test_face_precheck_endpoint_pc_and_mobile(self):
+        cookie = {"Cookie": "cam_session=" + self.http.session}
+        mob = {"X-Camera-Token": self.http.token.decode("ascii")}
+        v = np.eye(1, 128, 3, dtype=np.float32).ravel()
+
+        # Too-small face returns ok=False with actionable Vietnamese guidance
+        self.http.enroll_faces = FakeFaceEngine([
+            [{"box": [10, 10, 58, 70], "reason": "small_or_clipped", "width_px": 48, "height_px": 60, "aligned_detail": 5.0}]
+        ])
+        st, data, _ = self.req("POST", "/console/faces/check", {"image": b64_jpeg(make_jpeg(41))}, headers=cookie)
+        self.assertEqual(st, 200)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["reason"], "small_or_clipped")
+        self.assertIn("40–70 cm", data["detail"])
+
+        # Clear face returns ok=True on mobile endpoint too
+        self.http.enroll_faces = FakeFaceEngine([
+            [{"box": [20, 20, 220, 240], "reason": "clear", "width_px": 200, "height_px": 220, "aligned_detail": 180.0, "vector": v}]
+        ])
+        st, data, _ = self.req("POST", "/mobile/faces/check", {"image": b64_jpeg(make_jpeg(42))}, headers=mob)
+        self.assertEqual(st, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["reason"], "clear")
+
 
 if __name__ == "__main__":
     unittest.main()

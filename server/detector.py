@@ -76,12 +76,26 @@ class Detector:
         self.grid = np.concatenate(grids).astype(np.float32)
         self.stride = np.concatenate(strides).astype(np.float32)
         self._local = threading.local()
+        self._lock = threading.Lock()
 
     def detect_compact(self,data):
         return self.detect(data,compact=True)
 
+    def try_detect(self, data):
+        """Non-blocking detect for live stream overlay; yields immediately if an alarm burst is running."""
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            return self._detect_unlocked(data, compact=False)
+        finally:
+            self._lock.release()
+
     def detect(self, data, *, compact=False):
         """Return dimensions and boxes in original image pixels, or None for bad JPEG."""
+        with self._lock:
+            return self._detect_unlocked(data, compact=compact)
+
+    def _detect_unlocked(self, data, *, compact=False):
         if not data:
             return None
         try:
