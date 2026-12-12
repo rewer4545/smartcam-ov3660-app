@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0b1316">
+
+    <!-- FULLSCREEN WEBVIEW FOR LIVE CAMERA APP -->
+    <WebView
+        android:id="@+id/web_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0b1316"
+        android:visibility="gone" />
+
+    <!-- ERROR RECOVERY OVERLAY WHEN SERVER UNREACHABLE -->
+    <LinearLayout
+        android:id="@+id/error_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0b1316"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Chưa kết nối được máy chủ PC"
+                android:textColor="#f8fafc"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/error_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Hãy đảm bảo CHAY_P1_P5.cmd đang chạy trên laptop và điện thoại đang ở đúng mạng Wi-Fi hoặc link 4G."
+                android:textColor="#9db3ad"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_error_discover"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/btn_primary"
+                android:text="Tự tìm lại laptop trên Wi-Fi"
+                android:textAllCaps="false"
+                android:textColor="#ffffff"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_error_retry"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_secondary"
+                    android:text="Thử tải lại"
+                    android:textAllCaps="false"
+                    android:textColor="#e2efec" />
+
+                <Button
+                    android:id="@+id/btn_error_setup"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_secondary"
+                    android:text="Đổi mạng LAN / 4G"
+                    android:textAllCaps="false"
+                    android:textColor="#e2efec" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- NATIVE CONNECTION SETUP SCREEN (NO TAILSCALE NEEDED) -->
+    <ScrollView
+        android:id="@+id/setup_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0b1316"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Smart Cam OV3660"
+                android:textColor="#f8fafc"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="16dp"
+                android:text="Kết nối trực tiếp qua Wi-Fi nội bộ hoặc link 4G (Cloudflare Tunnel) — không cần cài Tailscale."
+                android:textColor="#8ea8a1"
+                android:textSize="13sp" />
+
+            <!-- TOKEN CARD -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1. Mã bảo mật camera (CAMERA_TOKEN)"
+                    android:textColor="#dce9e5"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/input_token"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:hint="Nhập CAMERA_TOKEN (16–128 ký tự)"
+                    android:inputType="textPassword"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:singleLine="true"
+                    android:textColor="#f8fafc"
+                    android:textColorHint="#607b74"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Chỉ cần nhập 1 lần — ứng dụng tự lưu an toàn trên máy."
+                    android:textColor="#7d9891"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- LAN CARD -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2. Ở nhà · Cùng mạng Wi-Fi (LAN)"
+                    android:textColor="#6ee7b7"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/input_lan_url"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:hint="Ví dụ: http://192.168.1.10:8000"
+                    android:inputType="textUri"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:singleLine="true"
+                    android:textColor="#f8fafc"
+                    android:textColorHint="#607b74"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btn_discover"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1.15"
+                        android:background="@drawable/btn_secondary"
+                        android:text="Tự tìm trên Wi-Fi"
+                        android:textAllCaps="false"
+                        android:textColor="#a7f3d0"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btn_connect_lan"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/btn_primary"
+                        android:text="Vào qua Wi-Fi"
+                        android:textAllCaps="false"
+                        android:textColor="#ffffff"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 4G REMOTE CARD -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="3. Ra ngoài · Dùng 4G / Wi-Fi khác (tùy chọn)"
+                    android:textColor="#dce9e5"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Chạy MO_TRUY_CAP_4G.cmd trên laptop rồi dán link https://...trycloudflare.com vào đây."
+                    android:textColor="#84a099"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/input_remote_url"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:hint="https://xxxx.trycloudflare.com"
+                    android:inputType="textUri"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:singleLine="true"
+                    android:textColor="#f8fafc"
+                    android:textColorHint="#607b74"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btn_connect_remote"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/btn_secondary"
+                    android:text="Vào qua link 4G (HTTPS)"
+                    android:textAllCaps="false"
+                    android:textColor="#e2efec"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- OFFLINE DEMO CARD (for preview / Play Store review without hardware) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Chưa có bo camera bên cạnh?"
+                    android:textColor="#dce9e5"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Mở chế độ dùng thử ngoại tuyến để trải nghiệm đầy đủ 4 thẻ giám sát, người quen và vùng cấm."
+                    android:textColor="#84a099"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btn_demo"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/btn_secondary"
+                    android:text="Xem bản dùng thử (Demo ngoại tuyến)"
+                    android:textAllCaps="false"
+                    android:textColor="#a7f3d0"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/setup_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:padding="10dp"
+                android:textColor="#a7f3d0"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

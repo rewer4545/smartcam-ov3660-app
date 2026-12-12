@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LAN IoT camera servers operate on user-owned RFC-1918 local networks (e.g., 192.168.x.x)
+  where DHCP IP addresses do not carry public CA certificates.
+  For all public/4G remote domains, MainActivity enforces HTTPS-only programmatically.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

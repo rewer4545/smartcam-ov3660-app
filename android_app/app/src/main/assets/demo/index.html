@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Smart Cam OV3660 · Demo</title>
+  <style>
+    *{box-sizing:border-box}[hidden]{display:none!important}
+    html,body{margin:0;padding:0;background:#0b1316;color:#e8f1ee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+    .app{max-width:540px;margin:0 auto;padding:12px 14px 86px;min-height:100vh}
+    .demo-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:12px;margin-bottom:12px;background:#1e293b;border:1px solid #334155;font-size:.78rem;color:#cbd5e1}
+    .demo-bar button{background:#059669;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:700;font-size:.75rem;cursor:pointer}
+    .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .brand{display:flex;align-items:center;gap:10px}
+    .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#059669,#10b981);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+    .title{font-size:1rem;font-weight:700;color:#f8fafc}
+    .sub{font-size:.75rem;color:#8aa49e}
+    .pill{display:inline-flex;align-items:center;gap:5px;font-size:.73rem;font-weight:650;padding:4px 9px;border-radius:99px;background:#0d2b22;color:#6ee7b7;border:1px solid #165944}
+    .dot{width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block}
+    .card{background:#121e23;border:1px solid #1e3239;border-radius:16px;padding:13px;margin-bottom:12px}
+    .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .label{font-size:.86rem;font-weight:700;color:#dce9e5}
+    .frame{position:relative;border-radius:12px;overflow:hidden;background:#060b0d;aspect-ratio:4/3}
+    canvas{display:block;width:100%;height:100%}
+    .badge{position:absolute;left:10px;bottom:10px;background:rgba(7,13,16,.8);color:#f1f5f9;font-size:.73rem;font-weight:600;padding:4px 9px;border-radius:8px}
+    .badge.live{background:rgba(185,28,28,.9)}
+    .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .mode-btn{padding:11px 4px;border-radius:12px;border:1px solid #223840;background:#17262c;color:#a7c0b9;font-size:.76rem;font-weight:650;cursor:pointer;min-height:56px}
+    .mode-btn.active{background:linear-gradient(180deg,#059669,#047857);border-color:#34d399;color:#fff}
+    .hint{font-size:.76rem;color:#8ea8a1;margin:8px 0 0;line-height:1.4}
+    .actions{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+    .act{min-height:46px;border-radius:12px;border:1px solid #253d46;background:#16242a;color:#e2efec;font-weight:700;font-size:.8rem;cursor:pointer}
+    .act.danger{background:linear-gradient(180deg,#dc2626,#b91c1c);border-color:transparent;color:#fff}
+    .toast{background:#132c25;border:1px solid #1e5243;color:#a7f3d0;font-size:.8rem;padding:9px 12px;border-radius:10px;margin:0 0 12px}
+    .input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #28424b;background:#0d171b;color:#f8fafc;font-size:.9rem;margin-bottom:10px}
+    .btn{min-height:42px;padding:8px 12px;border-radius:11px;border:1px solid #2b454e;background:#1a2c33;color:#e2efec;font-weight:650;font-size:.82rem;cursor:pointer}
+    .btn.primary{background:#059669;border-color:#10b981;color:#fff}
+    .btn:disabled{opacity:.45}
+    .row{display:flex;gap:8px;margin-bottom:10px}
+    .row .btn{flex:1}
+    .list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+    .item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:#16242a;border:1px solid #21373f}
+    .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .grow{flex:1;min-width:0}
+    .it-title{font-size:.86rem;font-weight:700;color:#f1f5f9}
+    .it-meta{font-size:.73rem;color:#88a39c;margin-top:2px}
+    .mini{font-size:.74rem;padding:5px 9px;border-radius:8px;border:1px solid #5c2428;background:#2c1518;color:#fca5a5;cursor:pointer}
+    .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+    .flt{font-size:.74rem;font-weight:600;padding:5px 10px;border-radius:99px;border:1px solid #233942;background:#16242a;color:#9ab3ac;cursor:pointer}
+    .flt.active{background:#059669;border-color:#10b981;color:#fff}
+    .ev-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    .ev-dot.red{background:#ef4444}.ev-dot.green{background:#10b981}.ev-dot.amber{background:#f59e0b}
+    .draw-wrap{position:relative;border-radius:10px;overflow:hidden;touch-action:none;aspect-ratio:4/3;background:#060b0d}
+    .zone-box{position:absolute;border:2px solid #facc15;background:rgba(250,204,21,.22);pointer-events:none}
+    .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:540px;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(13,22,26,.97);border-top:1px solid #1f343c;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+    .nav-btn{border:0;background:transparent;color:#7e9a93;font-size:.72rem;font-weight:650;padding:8px 4px;border-radius:10px;cursor:pointer}
+    .nav-btn.active{color:#34d399;background:rgba(16,185,129,.12)}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="demo-bar">
+    <span><strong>Chế độ dùng thử (Demo)</strong> · Dữ liệu mô phỏng</span>
+    <button type="button" id="exit-demo">Kết nối camera thật</button>
+  </div>
+
+  <header class="header">
+    <div class="brand">
+      <div class="logo">OV</div>
+      <div>
+        <div class="title">Smart Cam · cam01</div>
+        <div class="sub" id="sub-mode">Vắng nhà · Mô phỏng SVGA</div>
+      </div>
+    </div>
+    <span class="pill"><span class="dot"></span>Demo trực tuyến</span>
+  </header>
+
+  <p class="toast" id="toast" hidden></p>
+
+  <div id="tab-home">
+    <section class="card">
+      <div class="head">
+        <span class="label" id="viewer-title">Video trực tiếp mô phỏng</span>
+        <button type="button" class="btn" id="toggle-live" style="min-height:32px;padding:4px 10px;font-size:.74rem">Tạm dừng</button>
+      </div>
+      <div class="frame">
+        <canvas id="sim-canvas" width="640" height="480"></canvas>
+        <div class="badge live" id="sim-badge">LIVE · DEMO 800×600</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head"><span class="label">Chế độ canh gác</span><span class="pill" id="mode-pill">Vắng nhà</span></div>
+      <div class="modes">
+        <button type="button" class="mode-btn" data-mode="disarmed">Tắt</button>
+        <button type="button" class="mode-btn" data-mode="home">Ở nhà</button>
+        <button type="button" class="mode-btn active" data-mode="away">Vắng nhà</button>
+        <button type="button" class="mode-btn" data-mode="night">Ban đêm</button>
+      </div>
+      <p class="hint" id="mode-hint">Vắng nhà: bảo vệ toàn diện, tự phân biệt người quen, người lạ và thú nuôi.</p>
+    </section>
+
+    <section class="actions">
+      <button type="button" class="act danger" id="btn-stop">Tắt còi</button>
+      <button type="button" class="act" id="btn-test">Thử còi 3s</button>
+      <button type="button" class="act" id="btn-zone">Vùng cấm</button>
+    </section>
+  </div>
+
+  <div id="tab-faces" hidden>
+    <section class="card">
+      <div class="head"><span class="label">Thêm người quen (Demo)</span><span class="pill" id="q-pill">0 / 12 ảnh</span></div>
+      <input id="face-name" class="input" type="text" maxlength="40" placeholder="Nhập tên (ví dụ: Minh, Lan…)">
+      <input id="face-file" type="file" accept="image/*" multiple hidden>
+      <div class="row">
+        <button type="button" class="btn primary" id="pick-file">Chọn ảnh từ máy</button>
+        <button type="button" class="btn" id="add-sample">Thêm ảnh mẫu Demo</button>
+      </div>
+      <button type="button" class="btn primary" id="save-face" style="width:100%" disabled>Lưu người quen (Demo)</button>
+      <p class="hint">Khi kết nối máy chủ PC thật, ảnh khuôn mặt được mã hóa vector SFace và lưu 100% cục bộ trên máy chủ của bạn.</p>
+    </section>
+
+    <section class="card">
+      <div class="head"><span class="label">Danh sách người quen</span><span class="pill" id="p-count">2 người</span></div>
+      <ul class="list" id="people-list"></ul>
+    </section>
+  </div>
+
+  <div id="tab-events" hidden>
+    <section class="card">
+      <div class="head"><span class="label">Sự kiện mô phỏng</span><span class="pill" id="ev-count">4 mục</span></div>
+      <div class="filters">
+        <button type="button" class="flt active" data-f="all">Tất cả</button>
+        <button type="button" class="flt" data-f="alert">Cảnh báo</button>
+        <button type="button" class="flt" data-f="person">Có người</button>
+        <button type="button" class="flt" data-f="pet">Thú nuôi</button>
+      </div>
+      <ul class="list" id="ev-list"></ul>
+    </section>
+  </div>
+
+  <div id="tab-settings" hidden>
+    <section class="card">
+      <div class="head"><span class="label">Vẽ vùng cấm (chạm kéo trên khung)</span></div>
+      <div class="draw-wrap" id="zone-draw">
+        <canvas id="zone-canvas" width="640" height="480"></canvas>
+        <div class="zone-box" id="zone-box"></div>
+      </div>
+      <div class="row" style="margin-top:10px;margin-bottom:0">
+        <button type="button" class="btn primary" id="save-zone">Lưu vùng cấm</button>
+        <button type="button" class="btn" id="clear-zone">Xóa vùng</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="head"><span class="label">Kết nối hệ thống thật</span></div>
+      <p class="hint" style="margin-top:0;margin-bottom:10px">Dùng cùng Wi-Fi LAN (tự tìm UDP 37020) hoặc link HTTPS 4G (Cloudflare Tunnel).</p>
+      <button type="button" class="btn primary" id="go-real" style="width:100%">Mở màn hình kết nối PC thật</button>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button type="button" class="nav-btn active" data-tab="home">Trang chủ</button>
+    <button type="button" class="nav-btn" data-tab="faces">Người quen</button>
+    <button type="button" class="nav-btn" data-tab="events">Sự kiện</button>
+    <button type="button" class="nav-btn" data-tab="settings">Cài đặt</button>
+  </nav>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const modes = {
+  disarmed: ["Tắt bảo vệ", "Chỉ ghi nhận sự kiện, không bật còi."],
+  home: ["Ở nhà", "Báo khi thấy người lạ mặt rõ hoặc vào vùng cấm."],
+  away: ["Vắng nhà", "Bảo vệ toàn diện, tự phân biệt người quen, người lạ và thú nuôi."],
+  night: ["Ban đêm", "Bảo vệ nhạy hơn, báo trước 5 giây rồi kêu còi."]
+};
+let activeTab = "home", mode = "away", running = true, queued = 0, evFilter = "all";
+let people = [{ name: "Chủ nhà (An)", samples: 4 }, { name: "Thành viên (Mẹ)", samples: 3 }];
+let events = [
+  { kind: "person", tone: "green", title: "Người quen · Chủ nhà (An)", meta: "Vừa xong · Cảm biến PIR" },
+  { kind: "pet", tone: "green", title: "Chỉ có thú nuôi (Mèo) · bỏ qua còi", meta: "5 phút trước · Cảm biến PIR" },
+  { kind: "alert", tone: "red", title: "Người lạ mặt rõ · cảnh báo trước", meta: "18 phút trước · Cảm biến PIR" },
+  { kind: "person", tone: "amber", title: "Chưa rõ khuôn mặt · chụp xác minh", meta: "32 phút trước · Hình ảnh" }
+];
+let zone = [0.56, 0.42, 0.90, 0.88], drag = null;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._tm); t._tm = setTimeout(() => t.hidden = true, 3200); }
+function openSetup() { if (window.AndroidBridge) window.AndroidBridge.openSetup(); else toast("Đang chạy chế độ xem trước Demo."); }
+function goTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  ["home", "faces", "events", "settings"].forEach(id => $("tab-" + id).hidden = id !== tab);
+  if (tab === "settings") drawZoneCanvas();
+}
+window.__ovBack = () => { if (activeTab !== "home") { goTab("home"); return true; } return false; };
+
+function drawScene(ctx, w, h, t) {
+  ctx.fillStyle = "#0a1518"; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#122429"; ctx.fillRect(0, h * 0.62, w, h * 0.38);
+  ctx.strokeStyle = "#1f3a42"; ctx.lineWidth = 2;
+  ctx.strokeRect(44, 52, 190, 240);
+  ctx.fillStyle = "#152b31"; ctx.fillRect(46, 54, 186, 236);
+  ctx.strokeRect(360, 70, 220, 140);
+  const px = 270 + Math.sin(t * 0.0012) * 75, py = 240;
+  ctx.fillStyle = "#10b981"; ctx.beginPath(); ctx.arc(px, py - 45, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(px - 24, py - 18, 48, 86);
+  ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2.5; ctx.strokeRect(px - 36, py - 74, 72, 150);
+  ctx.fillStyle = "rgba(5,150,105,.9)"; ctx.fillRect(px - 36, py - 96, 118, 22);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 13px sans-serif"; ctx.fillText("An (Người quen)", px - 30, py - 81);
+  ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = "13px monospace";
+  ctx.fillText("OV3660 DEMO · " + new Date().toLocaleTimeString("vi-VN"), 16, 28);
+}
+
+const simCtx = $("sim-canvas").getContext("2d");
+function loop(ts) { if (running) drawScene(simCtx, 640, 480, ts); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+function drawZoneCanvas() {
+  drawScene($("zone-canvas").getContext("2d"), 640, 480, performance.now());
+  const box = $("zone-box");
+  if (!zone) { box.hidden = true; return; }
+  box.hidden = false;
+  box.style.left = (zone[0] * 100) + "%"; box.style.top = (zone[1] * 100) + "%";
+  box.style.width = ((zone[2] - zone[0]) * 100) + "%"; box.style.height = ((zone[3] - zone[1]) * 100) + "%";
+}
+
+function renderPeople() {
+  $("p-count").textContent = people.length + " người";
+  const ul = $("people-list"); ul.replaceChildren();
+  for (const p of people) {
+    const li = document.createElement("li"); li.className = "item";
+    const av = document.createElement("div"); av.className = "avatar"; av.textContent = p.name.slice(0, 1).toUpperCase();
+    const g = document.createElement("div"); g.className = "grow";
+    const t = document.createElement("div"); t.className = "it-title"; t.textContent = p.name;
+    const m = document.createElement("div"); m.className = "it-meta"; m.textContent = p.samples + " ảnh khuôn mặt mẫu";
+    g.append(t, m);
+    const del = document.createElement("button"); del.type = "button"; del.className = "mini"; del.textContent = "Xóa";
+    del.onclick = () => { people = people.filter(x => x !== p); renderPeople(); toast("Đã xóa \"" + p.name + "\" (Demo)."); };
+    li.append(av, g, del); ul.append(li);
+  }
+}
+
+function renderEvents() {
+  const rows = events.filter(e => evFilter === "all" || e.kind === evFilter);
+  $("ev-count").textContent = rows.length + " mục";
+  const ul = $("ev-list"); ul.replaceChildren();
+  for (const e of rows) {
+    const li = document.createElement("li"); li.className = "item";
+    const d = document.createElement("span"); d.className = "ev-dot " + e.tone;
+    const g = document.createElement("div"); g.className = "grow";
+    const t = document.createElement("div"); t.className = "it-title"; t.textContent = e.title;
+    const m = document.createElement("div"); m.className = "it-meta"; m.textContent = e.meta;
+    g.append(t, m); li.append(d, g); ul.append(li);
+  }
+}
+
+function syncQueue() {
+  $("q-pill").textContent = queued + " / 12 ảnh";
+  $("save-face").disabled = !($("face-name").value.trim() && queued >= 2);
+}
+
+document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => goTab(b.dataset.tab));
+document.querySelectorAll(".mode-btn").forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".mode-btn").forEach(x => x.classList.toggle("active", x === b));
+  $("mode-pill").textContent = modes[mode][0];
+  $("sub-mode").textContent = modes[mode][0] + " · Mô phỏng SVGA";
+  $("mode-hint").textContent = modes[mode][1];
+  toast("Đã chuyển chế độ: " + modes[mode][0] + " (Demo).");
+});
+document.querySelectorAll(".flt").forEach(b => b.onclick = () => {
+  evFilter = b.dataset.f;
+  document.querySelectorAll(".flt").forEach(x => x.classList.toggle("active", x === b));
+  renderEvents();
+});
+$("toggle-live").onclick = () => {
+  running = !running;
+  $("toggle-live").textContent = running ? "Tạm dừng" : "Tiếp tục";
+  $("sim-badge").textContent = running ? "LIVE · DEMO 800×600" : "ĐÃ TẠM DỪNG";
+};
+$("btn-stop").onclick = () => toast("Đã gửi lệnh tắt còi & đèn (Demo).");
+$("btn-test").onclick = () => toast("Đã gửi lệnh thử còi 3 giây (Demo).");
+$("btn-zone").onclick = () => goTab("settings");
+$("exit-demo").onclick = openSetup;
+$("go-real").onclick = openSetup;
+$("face-name").oninput = syncQueue;
+$("pick-file").onclick = () => $("face-file").click();
+$("face-file").onchange = e => { queued = Math.min(12, queued + (e.target.files?.length || 0)); e.target.value = ""; syncQueue(); };
+$("add-sample").onclick = () => { queued = Math.min(12, queued + 2); syncQueue(); toast("Đã thêm 2 ảnh mẫu Demo."); };
+$("save-face").onclick = () => {
+  const nm = $("face-name").value.trim(); if (!nm || queued < 2) return;
+  people.unshift({ name: nm, samples: queued });
+  $("face-name").value = ""; queued = 0; syncQueue(); renderPeople();
+  toast("Đã đăng ký người quen \"" + nm + "\" (Demo).");
+};
+function pt(e) { const r = $("zone-draw").getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
+$("zone-draw").onpointerdown = e => { e.preventDefault(); $("zone-draw").setPointerCapture(e.pointerId); drag = pt(e); };
+$("zone-draw").onpointermove = e => { if (!drag) return; const p = pt(e); zone = [Math.min(drag[0], p[0]), Math.min(drag[1], p[1]), Math.max(drag[0], p[0]), Math.max(drag[1], p[1])]; drawZoneCanvas(); };
+$("zone-draw").onpointerup = $("zone-draw").onpointercancel = () => { drag = null; };
+$("save-zone").onclick = () => toast("Đã lưu vùng cấm (Demo).");
+$("clear-zone").onclick = () => { zone = null; drawZoneCanvas(); toast("Đã xóa vùng cấm (Demo)."); };
+
+renderPeople(); renderEvents();
+</script>
+</body>
+</html>
