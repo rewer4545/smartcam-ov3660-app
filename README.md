@@ -29,36 +29,3 @@ Dùng 2–12 ảnh khác nhau của mỗi người, mỗi ảnh có đúng một
 
 Trên điện thoại, đăng nhập dashboard, bấm **Vẽ vùng cấm**, kéo từ một góc đến góc đối diện trên ảnh rồi bấm **Lưu vùng**. Trên PC có thể kéo hình chữ nhật hoặc nhập tọa độ. Hai màn hình dùng chung vùng của camera và báo khi có người vừa sửa vùng ở thiết bị khác. Phần mềm kiểm tra điểm giữa cạnh dưới khung bao của từng người. Vùng được xác nhận khi cùng người xuất hiện trong vùng ở ít nhất 2 khung. Ngoài hình chữ nhật là vùng an toàn.
 
-## Hệ thống ra quyết định thế nào
-
-Chế độ ban đầu là **away**. PC lưu chế độ theo camera trong SQLite. ESP32 lưu lần thay đổi chế độ đã nhận vào NVS để dùng khi liên lạc bị ngắt. Đổi chế độ hoặc bấm **Tắt còi** cũng hủy các cảnh báo đang chờ cho camera đó.
-
-| Tình huống | Disarmed | Home | Away / Night |
-| --- | --- | --- | --- |
-| Chó/mèo, hoặc người quen ngoài vùng cấm | Ghi | Ghi | Ghi |
-| Bất kỳ người nào trong vùng cấm, kể cả người quen | Ghi | Báo trước 2 giây | Báo trước 2 giây |
-| Người lạ đã xác nhận qua nhiều khung | Ghi | Báo trước 5 giây | Away 10 giây, Night 5 giây. Nếu đồng thời ở vùng cấm, ưu tiên 2 giây |
-| Đã xác nhận có người, danh tính chưa rõ ngoài vùng | Ghi | Ghi | Xác minh 12 giây. Nếu vẫn chưa rõ, báo trước 10 giây ở Away hoặc 5 giây ở Night rồi còi |
-
-Bảng trên mô tả sự kiện từ PIR. Cảnh báo trước bật đèn và cấp lệnh còi sau thời gian chờ nếu sự kiện còn hiệu lực. Nếu chỉ phát hiện qua ảnh, hệ thống có thể bật đèn và gửi cảnh báo đến chủ nhà. Còi xâm nhập cần có PIR. Video phát lại và Serial chỉ ghi sự kiện.
-
-Nếu PIR kích ở Away/Night mà loạt ảnh đầu chưa đủ xác nhận người hoặc thú, PC xin một loạt mới. Nếu vẫn thiếu bằng chứng, PC gửi tin **PIR có chuyển động, ảnh chưa đủ để phân loại**, tối đa một lần mỗi phút cho từng camera. Trường hợp này không bật còi. Nếu mỗi loạt có một khung thấy người, hai khung phải có nội dung khác nhau và vị trí người khớp nhau mới được chuyển sang xác minh.
-
-Ở Away/Night, khi PIR kích và mô hình chỉ thấy thú, PC cũng xin một loạt kiểm tra. Nếu hai loạt cùng nhận ra một loài, hệ thống chỉ ghi sự kiện. Nếu loạt sau xác nhận có người, hệ thống áp dụng luật người. Nếu hai lượt đưa ra các loài khác nhau hoặc lượt sau vẫn chưa phân loại được, PC phát thông tin **hai lượt phân loại thú nuôi chưa nhất quán** theo giới hạn một tin/phút, còi tắt. Nếu không lấy được ảnh kiểm tra kịp, PC ghi **đã thấy thú, thiếu ảnh chụp lại**. Người bị nhận nhầm cùng một loài thú trong cả hai loạt vẫn có thể bị bỏ sót.
-
-Khi góc nhìn chính không xác nhận được người, P5 có thể xét khung người YOLOX ở tỷ lệ thứ hai. Chỉ bổ sung kết quả khi YuNet đặt được mặt vào đúng khung người và vị trí khớp trên ít nhất hai JPEG khác nhau. Mặt mờ có thể giúp phát hiện có người. Quyết định nhận quen vẫn phải vượt đầy đủ điều kiện chất lượng, điểm so khớp và số khung xác nhận.
-
-Khi đã có bằng chứng người chưa rõ, đèn bật và PC có thể gửi Telegram. Một sự kiện trực tiếp dùng tối đa hai vé chụp bổ sung. Chỉ vé do PC cấp cho đúng camera và sự kiện còn hiệu lực mới được dùng để xác minh. Trong thời gian chờ, kết quả người quen có thể hủy cảnh báo khi chỉ có một người, loạt ảnh đầy đủ và khung bao mới phù hợp vị trí người đang theo dõi. Nhiều người, vị trí mơ hồ hoặc lý do vùng cấm không được tự hủy bằng khuôn mặt. Nút **Tắt còi** có hiệu lực cả trong thời gian báo trước.
-
-Khi hết cửa sổ mà mặt vẫn mờ, nhãn khuôn mặt giữ là **chưa rõ**. Sự kiện có thể báo với lý do **người chưa xác minh**. Danh sách người quen trống cũng có thể dẫn đến nhánh này ở Away/Night. Xem trạng thái thực tế trên bảng điều khiển. Trang HTML cạnh ảnh ghi bằng chứng của riêng loạt ảnh đó.
-
-PC cấp còi **30 giây** cho một cảnh báo. Khi mất Wi-Fi hoặc PC trong lúc còi đang kêu, bo duy trì phần thời gian còn lại. Khi đang canh gác mà có PIR, gửi ảnh lỗi và hai lần hỏi PC liên tiếp không thành công, bo tự nháy đèn khoảng 5 giây kể từ PIR rồi bật còi tối đa 30 giây. Giữa hai lượt báo cục bộ hoàn chỉnh có 60 giây nghỉ. Khi mất mạng, nhánh PIR cục bộ cũng có thể báo do vật nuôi. Nếu chỉ đứt liên lạc với PC, mặc định bo đang ở Home, Away hoặc Night và từng nhận phản hồi hợp lệ trong lần khởi động này cũng tự báo một lượt sau khoảng 30 giây mất liên lạc, nháy đèn 5 giây rồi cấp còi 30 giây. Nếu kết nối trở lại trong 5 giây nháy đèn, bo hủy báo trước. Nếu còi cục bộ đã kêu, bo giữ đến hết thời lượng hoặc khi chủ tắt. Để chỉ cho phép báo cục bộ khi PIR kích, đặt `SIREN_ON_LINK_LOSS=false`. Ở Disarmed, mất liên lạc không kích còi. Cảnh báo trên bo cần GPIO ngõ ra đã được cấu hình và tầng công suất phù hợp. Trong Night, PIR bật đèn hỗ trợ khoảng 300 ms trước ảnh đầu, giữ tối đa 8 giây cho một lần kích.
-
-Firmware dùng watchdog, thử khởi động lại sau 10 giây khi camera khởi tạo lỗi và tối đa một lần trong một đợt mất Wi-Fi kéo dài trên 5 phút. Bo tránh việc chủ động khởi động lại ở giữa một lượt báo. Cấu hình XGA có tên `EXPERIMENT_XGA`, mặc định tắt. Chỉ dùng để so sánh riêng khi có PSRAM.
-
-## Khi PIR đang ổn định và khi góc nhìn thay đổi
-
-Với `ENABLE_SCENE_PROBES=true`, bo gửi một JPEG mỗi khoảng 1 giây khi rảnh và có Wi-Fi. PC so sánh các ảnh liên tiếp. Khi thay đổi qua hai lần lấy mẫu, PC gom một loạt ảnh và chạy mô hình. Trong khoảng 10 giây sau sự kiện PIR, PC tránh tạo thêm sự kiện ảnh trùng. Ảnh xem gần nhất được cung cấp trong tối đa 15 giây. Sự kiện được lưu trên PC.
-
-Nếu ảnh tối hoặc đồng màu kéo dài, hay khung cảnh khác rõ so với cảnh chuẩn ít nhất 8 giây, dashboard hiển thị lý do để chủ kiểm tra. PC gửi Telegram hoặc SMS theo cấu hình. Tắt đèn, đồ vật lớn chắn ống kính và việc xoay camera có thể cho tín hiệu tương tự. Bấm **Đặt lại cảnh chuẩn** sau khi chủ ý đổi góc lắp và đã kiểm tra hình. Tại chế độ Disarmed, PC vẫn cung cấp ảnh gần nhất để cấu hình.
-
