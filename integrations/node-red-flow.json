@@ -1,0 +1,762 @@
+[
+  {
+    "id": "ov-tab",
+    "type": "tab",
+    "label": "OV3660 · Điện thoại",
+    "disabled": false
+  },
+  {
+    "id": "ov-ui",
+    "type": "ui-base",
+    "name": "Smart Cam OV3660",
+    "path": "/dashboard",
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "hidden",
+    "showReconnectNotification": true,
+    "showDisconnectNotification": true,
+    "allowInstall": true,
+    "acceptsClientConfig": [],
+    "includeClientData": true
+  },
+  {
+    "id": "ov-theme",
+    "type": "ui-theme",
+    "name": "Camera",
+    "colors": {
+      "surface": "#121e23",
+      "primary": "#10b981",
+      "bgPage": "#0b1316",
+      "groupBg": "transparent",
+      "groupOutline": "transparent"
+    },
+    "sizes": {
+      "density": "compact",
+      "pagePadding": "0px",
+      "groupGap": "0px",
+      "groupBorderRadius": "0px",
+      "widgetGap": "0px"
+    }
+  },
+  {
+    "id": "ov-page",
+    "type": "ui-page",
+    "name": "Giám sát camera",
+    "ui": "ov-ui",
+    "theme": "ov-theme",
+    "path": "/camera",
+    "layout": "grid",
+    "order": 1,
+    "visible": true,
+    "disabled": false,
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "4"
+      },
+      {
+        "name": "Desktop",
+        "px": "840",
+        "cols": "12"
+      }
+    ]
+  },
+  {
+    "id": "ov-group",
+    "type": "ui-group",
+    "name": "Điều khiển",
+    "page": "ov-page",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ov-broker",
+    "type": "mqtt-broker",
+    "name": "Mosquitto",
+    "broker": "127.0.0.1",
+    "port": "1883",
+    "autoConnect": false,
+    "clientid": "ov-phone-cam01",
+    "protocolVersion": 4,
+    "keepalive": 10,
+    "cleansession": true
+  },
+  {
+    "id": "ui",
+    "type": "ui-template",
+    "z": "ov-tab",
+    "name": "Giám sát",
+    "group": "ov-group",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "format": "<template>\n<div class=\"sc-app\">\n  <header class=\"sc-header\">\n    <div class=\"sc-brand\">\n      <div class=\"sc-logo\" aria-hidden=\"true\">\n        <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n          <path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>\n          <circle cx=\"12\" cy=\"11\" r=\"3\"/>\n        </svg>\n      </div>\n      <div>\n        <div class=\"sc-title\">Smart Cam <span class=\"sc-cam-tag\">{{ state.camera || 'cam01' }}</span></div>\n        <div class=\"sc-sub\">{{ modeLabel }} · {{ state.device?.rssi ? (state.device.rssi + ' dBm') : 'OV3660' }}</div>\n      </div>\n    </div>\n    <div class=\"sc-live-pill\" :class=\"{ on: state.online }\">\n      <span class=\"sc-dot\"></span>{{ state.online ? 'Trực tuyến' : 'Ngoại tuyến' }}\n    </div>\n  </header>\n\n  <p v-if=\"feedback\" class=\"sc-toast\" aria-live=\"polite\">{{ feedback }}</p>\n\n  <!-- TAB 1: TRANG CHỦ -->\n  <div v-if=\"activeTab === 'home'\">\n    <div v-if=\"peopleLoaded && !people.length\" class=\"sc-nudge\" @click=\"goTab('faces')\">\n      <div>\n        <div class=\"sc-nudge-title\">Chưa có người quen nào</div>\n        <div class=\"sc-nudge-sub\">Chạm để thêm ảnh chủ nhà từ điện thoại hoặc camera</div>\n      </div>\n      <span class=\"sc-nudge-cta\">Thêm →</span>\n    </div>\n\n    <div class=\"sc-alert-bar\" :class=\"alertClass\" role=\"status\">\n      <span class=\"sc-alert-icon\" aria-hidden=\"true\">\n        <svg v-if=\"isAlarming\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/></svg>\n        <svg v-else viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M22 11.08V12a10 10 0 1 1-5.93-9.14\"/><polyline points=\"22 4 12 14.01 9 11.01\"/></svg>\n      </span>\n      <div class=\"sc-alert-text\">\n        <div class=\"sc-alert-title\">{{ isAlarming ? 'Cảnh báo đang hoạt động' : 'Hệ thống ổn định' }}</div>\n        <div class=\"sc-alert-desc\">{{ phase }}</div>\n      </div>\n    </div>\n\n    <div v-if=\"state.scene?.issue\" class=\"sc-warn-card\" role=\"alert\">\n      <div>{{ state.scene.issue === 'scene_obscured' ? 'Ảnh tối hoặc đồng màu kéo dài. Kiểm tra ống kính và đèn.' : 'Khung cảnh đã thay đổi kéo dài. Kiểm tra hướng camera.' }}</div>\n      <button class=\"sc-btn-sm\" @click=\"resetReference\">Đặt lại cảnh chuẩn</button>\n    </div>\n\n    <section class=\"sc-card sc-viewer-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">{{ liveMode ? (liveFallback ? 'Xem trực tiếp (1 fps)' : 'Video trực tiếp (MJPEG)') : 'Khung hình gần nhất' }}</span>\n        <button type=\"button\" class=\"sc-live-toggle\" :class=\"{ on: liveMode }\" @click=\"toggleLive\">\n          <span class=\"sc-dot\"></span>{{ liveMode ? 'Đang trực tiếp' : 'Xem trực tiếp' }}\n        </button>\n      </div>\n      <div class=\"sc-frame\">\n        <img v-if=\"liveMode && !liveFallback && liveStreamUrl\" :src=\"liveStreamUrl\" alt=\"Luồng video trực tiếp\" @error=\"fallbackTo1Fps\">\n        <img v-else-if=\"liveMode && liveFallback && livePhoto\" :src=\"livePhoto\" alt=\"Khung hình trực tiếp từ camera\">\n        <img v-else-if=\"!liveMode && activePhoto\" :src=\"'/cam-photo/'+encodeURIComponent(activePhoto.id)\" alt=\"Ảnh sự kiện gần nhất\">\n        <div v-else class=\"sc-empty-frame\">\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/></svg>\n          <span>{{ liveMode ? 'Đang kết nối luồng trực tiếp từ ESP32…' : 'Chưa có ảnh sự kiện' }}</span>\n        </div>\n        <div v-if=\"liveMode\" class=\"sc-frame-badge sc-live-badge\"><span class=\"sc-dot\"></span>{{ liveFallback ? ('LIVE · ' + (liveAt || '1 fps')) : 'LIVE · MJPEG' }}</div>\n        <div v-else-if=\"activePhoto\" class=\"sc-frame-badge\">{{ title(activePhoto) }}</div>\n      </div>\n    </section>\n\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Chế độ canh gác</span>\n        <span class=\"sc-mode-pill\">{{ modeLabel }}</span>\n      </div>\n      <div class=\"sc-modes\" role=\"radiogroup\" aria-label=\"Chế độ canh gác\">\n        <button v-for=\"m in modes\" :key=\"m.id\" type=\"button\" class=\"sc-mode-btn\" :class=\"{ active: state.mode === m.id }\" :aria-pressed=\"state.mode === m.id\" @click=\"command('arm_mode', m.id)\">\n          <span class=\"sc-mode-ico\" aria-hidden=\"true\" v-html=\"m.icon\"></span>\n          <span>{{ m.label }}</span>\n        </button>\n      </div>\n      <p class=\"sc-mode-hint\">{{ modeHint }}</p>\n    </section>\n\n    <section class=\"sc-actions\">\n      <button type=\"button\" class=\"sc-act sc-act-danger\" @click=\"command('silence')\">\n        <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><line x1=\"23\" y1=\"9\" x2=\"17\" y2=\"15\"/><line x1=\"17\" y1=\"9\" x2=\"23\" y2=\"15\"/></svg>\n        <span>Tắt còi</span>\n      </button>\n      <button type=\"button\" class=\"sc-act sc-act-secondary\" @click=\"command('siren_test')\">\n        <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><path d=\"M15.54 8.46a5 5 0 0 1 0 7.07\"/><path d=\"M19.07 4.93a10 10 0 0 1 0 14.14\"/></svg>\n        <span>Thử còi 3s</span>\n      </button>\n      <button type=\"button\" class=\"sc-act sc-act-secondary\" :disabled=\"!state.pc\" @click=\"goZone\">\n        <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" stroke-dasharray=\"4 3\"/></svg>\n        <span>Vùng cấm</span>\n      </button>\n    </section>\n  </div>\n\n  <!-- TAB 2: NGƯỜI QUEN -->\n  <div v-if=\"activeTab === 'faces'\">\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Thêm người quen</span>\n        <span class=\"sc-mode-pill\">{{ photoQueue.length }} / 12 ảnh</span>\n      </div>\n      <p class=\"sc-hint\">Nhập tên rồi chọn 2–12 ảnh rõ mặt từ điện thoại hoặc chụp trực tiếp từ camera OV3660.</p>\n      <input v-model.trim=\"faceName\" class=\"sc-input\" type=\"text\" maxlength=\"40\" placeholder=\"Tên người quen (ví dụ: An, Mẹ, Bố…)\">\n      <input ref=\"facePicker\" type=\"file\" accept=\"image/*\" multiple style=\"display:none\" @change=\"onPickFiles\">\n      <div class=\"sc-face-btns\">\n        <button type=\"button\" class=\"sc-btn sc-btn-primary\" @click=\"triggerFilePicker\">\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\"/><polyline points=\"21 15 16 10 5 21\"/></svg>\n          <span>Chọn ảnh / Camera ĐT</span>\n        </button>\n        <button type=\"button\" class=\"sc-btn\" :disabled=\"!state.pc || snapping\" @click=\"snapFromCamera\">\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/></svg>\n          <span>{{ snapping ? 'Đang chụp…' : 'Chụp từ OV3660' }}</span>\n        </button>\n      </div>\n\n      <div v-if=\"photoQueue.length\" class=\"sc-q-grid\">\n        <div v-for=\"(item, idx) in photoQueue\" :key=\"idx\" class=\"sc-q-item\" :class=\"{ bad: badPhotoIndex === idx + 1 }\">\n          <img :src=\"item\" :alt=\"'Ảnh mẫu #' + (idx + 1)\">\n          <span class=\"sc-q-num\">#{{ idx + 1 }}</span>\n          <button type=\"button\" class=\"sc-q-del\" @click=\"removeQueued(idx)\">×</button>\n        </div>\n      </div>\n\n      <div v-if=\"faceFeedback\" class=\"sc-inline\" :class=\"{ err: faceFeedbackErr }\">{{ faceFeedback }}</div>\n\n      <div class=\"sc-enroll-row\">\n        <button type=\"button\" class=\"sc-btn sc-btn-primary\" :disabled=\"!canEnroll || enrolling\" @click=\"submitEnroll\">\n          {{ enrolling ? 'Đang kiểm tra & lưu…' : 'Đăng ký người quen' }}\n        </button>\n        <button v-if=\"photoQueue.length\" type=\"button\" class=\"sc-btn\" :disabled=\"enrolling\" @click=\"clearQueue\">Xóa chọn</button>\n      </div>\n\n      <div class=\"sc-tip\">Mẹo: chụp 3–5 ảnh đủ sáng, cách camera 1–1,5 m, chỉ 1 người trong khung hình.</div>\n    </section>\n\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Danh sách đã đăng ký</span>\n        <button type=\"button\" class=\"sc-mini-btn\" @click=\"loadFaces\">{{ loadingFaces ? 'Đang tải…' : (people.length + ' người · Làm mới') }}</button>\n      </div>\n      <p v-if=\"!people.length\" class=\"sc-empty-list\">Chưa có người quen nào. Hãy thêm ảnh ở khung phía trên.</p>\n      <ul v-else class=\"sc-people\">\n        <li v-for=\"p in people\" :key=\"p.name\" class=\"sc-person\">\n          <div class=\"sc-avatar\">\n            <img v-if=\"p.avatar\" :src=\"'/cam-faces/avatar?name=' + encodeURIComponent(p.name) + '&v=' + avatarNonce\" :alt=\"p.name\" @error=\"p.avatar = false\">\n            <span v-else>{{ p.name.slice(0, 1).toUpperCase() }}</span>\n          </div>\n          <div class=\"sc-person-info\">\n            <div class=\"sc-person-name\">{{ p.name }}</div>\n            <div class=\"sc-person-meta\">{{ p.samples }} ảnh mẫu · Đang kích hoạt</div>\n          </div>\n          <button type=\"button\" class=\"sc-mini-btn\" @click=\"prefillPerson(p.name)\">Sửa</button>\n          <button type=\"button\" class=\"sc-mini-btn sc-mini-del\" @click=\"deletePerson(p.name)\">Xóa</button>\n        </li>\n      </ul>\n    </section>\n  </div>\n\n  <!-- TAB 3: SỰ KIỆN -->\n  <div v-if=\"activeTab === 'events'\">\n    <section v-if=\"activePhoto\" class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Ảnh bằng chứng đã chọn</span>\n        <span class=\"sc-mono\">{{ formatTime(activePhoto.at) }}</span>\n      </div>\n      <div class=\"sc-frame\">\n        <img :src=\"'/cam-photo/'+encodeURIComponent(activePhoto.id)\" alt=\"Ảnh sự kiện đã chọn\">\n        <div class=\"sc-frame-badge\">{{ title(activePhoto) }}</div>\n      </div>\n    </section>\n\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Lịch sử sự kiện</span>\n        <span class=\"sc-count\">{{ filteredEvents.length }} mục</span>\n      </div>\n      <div class=\"sc-filters\">\n        <button v-for=\"f in eventFilters\" :key=\"f.id\" type=\"button\" class=\"sc-filter\" :class=\"{ active: eventFilter === f.id }\" @click=\"eventFilter = f.id\">{{ f.label }}</button>\n      </div>\n      <p v-if=\"!filteredEvents.length\" class=\"sc-empty-list\">Không có sự kiện nào trong mục này.</p>\n      <ul v-else class=\"sc-events\">\n        <li v-for=\"e in filteredEvents\" :key=\"e.id\" class=\"sc-ev-row\" :class=\"{ selected: activePhoto && activePhoto.id === e.id }\" @click=\"e.photo && (pickedId = e.id)\">\n          <span class=\"sc-ev-dot\" :class=\"eventTone(e)\"></span>\n          <div class=\"sc-ev-body\">\n            <div class=\"sc-ev-title\">{{ title(e) }}</div>\n            <div class=\"sc-ev-meta\">{{ formatTime(e.at) }} · {{ sourceLabel(e.source) }}</div>\n          </div>\n          <span v-if=\"e.photo\" class=\"sc-ev-tag\">Ảnh</span>\n        </li>\n      </ul>\n    </section>\n  </div>\n\n  <!-- TAB 4: CÀI ĐẶT & VÙNG CẤM -->\n  <div v-if=\"activeTab === 'settings'\">\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Vùng cấm (khu vực ưu tiên)</span>\n        <button v-if=\"!editing\" type=\"button\" class=\"sc-mini-btn sc-mini-primary\" :disabled=\"!state.pc || sending\" @click=\"openZone\">Mở khung vẽ</button>\n      </div>\n      <p v-if=\"!editing\" class=\"sc-hint\">Bất kỳ ai bước vào vùng cấm (kể cả người quen) đều sẽ kích hoạt cảnh báo nhanh.</p>\n      <div v-if=\"editing\" class=\"sc-editor\">\n        <p class=\"sc-hint\">Kéo ngón tay từ góc trên đến góc dưới trên ảnh để khoanh vùng cấm.</p>\n        <div class=\"sc-draw\" @pointerdown=\"beginDraw\" @pointermove=\"moveDraw\" @pointerup=\"endDraw\" @pointercancel=\"cancelDraw\">\n          <img :src=\"zonePhoto\" alt=\"Ảnh dùng để vẽ vùng cấm\" draggable=\"false\" @load=\"imageReady=true\">\n          <span v-if=\"rectangle\" class=\"sc-boundary\" :style=\"boxStyle\"></span>\n        </div>\n        <div class=\"sc-editor-actions\">\n          <button class=\"sc-btn sc-btn-primary\" @click=\"saveZone(rectangle)\" :disabled=\"!rectangle || sending\">Lưu vùng</button>\n          <button class=\"sc-btn\" @click=\"saveZone(null)\" :disabled=\"sending\">Xóa vùng</button>\n          <button class=\"sc-btn\" @click=\"closeZone\" :disabled=\"sending\">Đóng</button>\n        </div>\n      </div>\n    </section>\n\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\">\n        <span class=\"sc-card-label\">Trạng thái kết nối</span>\n      </div>\n      <div class=\"sc-status-strip\">\n        <span class=\"sc-chip\" :class=\"{ ok: state.pc }\"><span class=\"sc-dot\"></span>PC {{ state.pc ? 'online' : 'offline' }}</span>\n        <span class=\"sc-chip\" :class=\"{ ok: state.online }\"><span class=\"sc-dot\"></span>Camera {{ state.online ? 'online' : 'offline' }}</span>\n        <span class=\"sc-chip\" :class=\"{ ok: state.broker }\"><span class=\"sc-dot\"></span>MQTT {{ state.broker ? 'online' : 'offline' }}</span>\n      </div>\n      <div class=\"sc-setting-row\">\n        <div>\n          <div class=\"sc-setting-title\">Học lại khung cảnh chuẩn</div>\n          <div class=\"sc-setting-sub\">Dùng khi bạn vừa xoay góc lắp camera hoặc đổi ánh sáng phòng.</div>\n        </div>\n        <button type=\"button\" class=\"sc-mini-btn\" :disabled=\"!state.pc\" @click=\"resetReference\">Đặt lại</button>\n      </div>\n    </section>\n\n    <section class=\"sc-card\">\n      <div class=\"sc-card-head\"><span class=\"sc-card-label\">Hướng dẫn nhanh</span></div>\n      <ul class=\"sc-guide\">\n        <li><strong>Thêm người quen:</strong> vào thẻ <em>Người quen</em>, chọn 3–5 ảnh rõ mặt để camera không báo nhầm người nhà.</li>\n        <li><strong>Xem trực tiếp:</strong> bấm <em>Xem trực tiếp</em> ở Trang chủ (tự nhường camera khi cảm biến PIR chụp 5 ảnh).</li>\n        <li><strong>Tắt còi khẩn:</strong> bấm nút đỏ <em>Tắt còi</em> ở Trang chủ — gửi đồng thời qua MQTT và HTTP dự phòng.</li>\n      </ul>\n    </section>\n  </div>\n\n  <!-- BOTTOM NAVIGATION BAR -->\n  <nav class=\"sc-nav\" role=\"tablist\" aria-label=\"Điều hướng chính\">\n    <button type=\"button\" class=\"sc-nav-btn\" :class=\"{ active: activeTab === 'home' }\" @click=\"goTab('home')\">\n      <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10.5L12 3l9 7.5\"/><path d=\"M5 10v10h14V10\"/></svg>\n      <span>Trang chủ</span>\n    </button>\n    <button type=\"button\" class=\"sc-nav-btn\" :class=\"{ active: activeTab === 'faces' }\" @click=\"goTab('faces')\">\n      <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg>\n      <span>Người quen</span>\n      <span v-if=\"people.length\" class=\"sc-nav-badge\">{{ people.length }}</span>\n    </button>\n    <button type=\"button\" class=\"sc-nav-btn\" :class=\"{ active: activeTab === 'events' }\" @click=\"goTab('events')\">\n      <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/></svg>\n      <span>Sự kiện</span>\n    </button>\n    <button type=\"button\" class=\"sc-nav-btn\" :class=\"{ active: activeTab === 'settings' }\" @click=\"goTab('settings')\">\n      <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z\"/></svg>\n      <span>Cài đặt</span>\n    </button>\n  </nav>\n</div>\n</template>\n<script>\nexport default {\n  data() {\n    return {\n      activeTab: 'home',\n      feedback: '', editing: false, zonePhoto: '', imageReady: false,\n      rectangle: null, zoneVersion: 0, drag: null, sending: false, pickedId: null,\n      liveMode: false, liveFallback: false, liveStreamUrl: '', livePhoto: '', liveAt: '', liveTimer: null, liveRetry: null, liveBusy: false,\n      eventFilter: 'all',\n      people: [], peopleLoaded: false, loadingFaces: false,\n      faceName: '', photoQueue: [], badPhotoIndex: null, snapping: false, enrolling: false,\n      faceFeedback: '', faceFeedbackErr: false, avatarNonce: Date.now(),\n      eventFilters: [\n        { id: 'all', label: 'Tất cả' },\n        { id: 'alert', label: 'Cảnh báo' },\n        { id: 'person', label: 'Có người' },\n        { id: 'pet', label: 'Thú nuôi' }\n      ],\n      modes: [\n        { id: 'disarmed', label: 'Tắt', hint: 'Tắt bảo vệ: chỉ ghi nhận sự kiện, không bật còi.', icon: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"5\" y1=\"5\" x2=\"19\" y2=\"19\"/></svg>' },\n        { id: 'home', label: 'Ở nhà', hint: 'Ở nhà: báo khi phát hiện người lạ mặt rõ hoặc vào vùng cấm.', icon: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10.5L12 3l9 7.5\"/><path d=\"M5 10v10h14V10\"/></svg>' },\n        { id: 'away', label: 'Vắng nhà', hint: 'Vắng nhà: bảo vệ toàn diện, báo trước 10 giây rồi kêu còi.', icon: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/></svg>' },\n        { id: 'night', label: 'Ban đêm', hint: 'Ban đêm: bảo vệ nhạy hơn, báo trước 5 giây rồi kêu còi.', icon: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z\"/></svg>' }\n      ]\n    };\n  },\n  mounted() { this.loadFaces(); },\n  beforeUnmount() { this.releasePhoto(); this.stopLive(); },\n  computed: {\n    state() { return this.msg?.payload || {}; },\n    events() { return this.state.events || []; },\n    filteredEvents() {\n      return this.events.filter(e => {\n        if (this.eventFilter === 'all') return true;\n        if (this.eventFilter === 'alert') return ['ring', 'pre', 'verify', 'unclassified'].includes(e.stage);\n        if (this.eventFilter === 'person') return e.label === 'person' || e.stage === 'known';\n        if (this.eventFilter === 'pet') return e.label === 'pet_only' || e.stage === 'pet_unchecked';\n        return true;\n      });\n    },\n    photo() { return this.events.find(e => e.photo); },\n    activePhoto() {\n      if (this.pickedId) {\n        const found = this.events.find(e => e.id === this.pickedId && e.photo);\n        if (found) return found;\n      }\n      return this.photo;\n    },\n    boxStyle() {\n      const [x, y, r, b] = this.rectangle;\n      return { left: (x * 100) + '%', top: (y * 100) + '%', width: ((r - x) * 100) + '%', height: ((b - y) * 100) + '%' };\n    },\n    modeLabel() { return ({ home: 'Ở nhà', away: 'Vắng nhà', night: 'Ban đêm', disarmed: 'Tắt bảo vệ' })[this.state.mode] || 'Chờ dữ liệu'; },\n    modeHint() {\n      const found = this.modes.find(m => m.id === this.state.mode);\n      return found ? found.hint : 'Chọn chế độ canh gác phù hợp khi bạn ở nhà hoặc đi vắng.';\n    },\n    phase() { return this.state.active ? this.title(this.state.active) : 'Chưa có cảnh báo đang hoạt động.'; },\n    isAlarming() { return !!(this.state.active && ['verify', 'pre', 'ring'].includes(this.state.active.stage)); },\n    alertClass() {\n      if (!this.state.active) return 'safe';\n      return ['pre', 'ring'].includes(this.state.active.stage) ? 'danger' : 'warn';\n    },\n    canEnroll() { return this.faceName.trim().length > 0 && this.photoQueue.length >= 2 && this.photoQueue.length <= 12; }\n  },\n  methods: {\n    goTab(tab) {\n      if (tab !== 'home' && this.liveMode) this.stopLive();\n      this.activeTab = tab;\n      if (tab === 'faces') this.loadFaces();\n    },\n    goZone() {\n      this.goTab('settings');\n      this.openZone();\n    },\n    title(e) {\n      if (e.stage === 'ring' && e.source === 'vision') return 'Cảnh báo qua điện thoại';\n      return ({\n        pet_unchecked: 'Đã thấy thú, thiếu ảnh chụp lại', check: 'Đang chụp kiểm tra',\n        unclassified: 'PIR chưa phân loại', cleared: 'Đã kiểm tra', verify: 'Đang xác minh',\n        pre: 'Cảnh báo trước', ring: 'Đang cấp lệnh còi', known: 'Đã hủy · người quen',\n        stopped: 'Chủ đã tắt', done: 'Đã hết thời lượng'\n      })[e.stage] || ({\n        person: 'Có người', pet_only: 'Chỉ có thú nuôi', no_target: 'Cảnh trống', uncertain: 'Chưa rõ'\n      })[e.label] || 'Đang xử lý';\n    },\n    sourceLabel(s) { return ({ pir: 'Cảm biến PIR', serial: 'Chụp tay', retry: 'Chụp kiểm tra', vision: 'Hình ảnh' })[s] || s; },\n    eventTone(e) {\n      if (['ring', 'pre'].includes(e.stage)) return 'red';\n      if (['verify', 'unclassified'].includes(e.stage) || e.label === 'uncertain') return 'amber';\n      if (e.stage === 'known' || e.label === 'pet_only') return 'green';\n      return 'slate';\n    },\n    formatTime(ts) { return new Date(ts * 1000).toLocaleTimeString('vi-VN'); },\n    releasePhoto() { if (this.zonePhoto) { URL.revokeObjectURL(this.zonePhoto); this.zonePhoto = ''; } },\n    releaseLive() { if (this.livePhoto) { URL.revokeObjectURL(this.livePhoto); this.livePhoto = ''; } },\n    stopLive() {\n      this.liveMode = false; this.liveFallback = false; this.liveStreamUrl = ''; this.liveBusy = false; this.liveAt = '';\n      if (this.liveTimer) { clearInterval(this.liveTimer); this.liveTimer = null; }\n      if (this.liveRetry) { clearTimeout(this.liveRetry); this.liveRetry = null; }\n      this.releaseLive();\n    },\n    fallbackTo1Fps() {\n      if (!this.liveMode || this.liveFallback) return;\n      this.liveFallback = true; this.liveStreamUrl = '';\n      this.pullLive();\n      if (!this.liveTimer) this.liveTimer = setInterval(() => this.pullLive(), 1000);\n      if (!this.liveRetry) this.liveRetry = setTimeout(() => { this.liveRetry = null; if (this.liveMode) { this.liveFallback = false; this.liveStreamUrl = '/cam-stream?t=' + Date.now(); } }, 6000);\n    },\n    async pullLive() {\n      if (!this.liveMode || !this.liveFallback || this.editing || this.liveBusy) return;\n      this.liveBusy = true;\n      try {\n        const res = await fetch('/cam-preview?t=' + Date.now(), { cache: 'no-store' });\n        if (!res.ok || !this.liveMode) return;\n        const nextUrl = URL.createObjectURL(await res.blob());\n        const prev = this.livePhoto;\n        this.livePhoto = nextUrl;\n        this.liveAt = new Date().toLocaleTimeString('vi-VN');\n        if (prev) URL.revokeObjectURL(prev);\n      } catch {} finally { this.liveBusy = false; }\n    },\n    toggleLive() {\n      if (this.liveMode) { this.stopLive(); return; }\n      this.liveMode = true; this.liveFallback = false;\n      this.liveStreamUrl = '/cam-stream?t=' + Date.now();\n    },\n    /* --- Familiar Faces --- */\n    async loadFaces() {\n      if (this.loadingFaces) return;\n      this.loadingFaces = true;\n      try {\n        const res = await fetch('/cam-faces', { cache: 'no-store' });\n        if (res.ok) {\n          const data = await res.json();\n          this.people = data.people || [];\n          this.peopleLoaded = true;\n        }\n      } catch {} finally { this.loadingFaces = false; }\n    },\n    triggerFilePicker() {\n      if (this.$refs.facePicker) this.$refs.facePicker.click();\n    },\n    compressBlob(blob) {\n      return new Promise((resolve, reject) => {\n        const url = URL.createObjectURL(blob);\n        const img = new Image();\n        img.onload = () => {\n          try {\n            const maxSide = 1280;\n            let w = img.naturalWidth, h = img.naturalHeight;\n            if (Math.max(w, h) > maxSide) {\n              const s = maxSide / Math.max(w, h);\n              w = Math.max(1, Math.round(w * s));\n              h = Math.max(1, Math.round(h * s));\n            }\n            const c = document.createElement('canvas');\n            c.width = w; c.height = h;\n            c.getContext('2d').drawImage(img, 0, 0, w, h);\n            const dataUrl = c.toDataURL('image/jpeg', 0.88);\n            URL.revokeObjectURL(url);\n            resolve(dataUrl);\n          } catch (err) { URL.revokeObjectURL(url); reject(err); }\n        };\n        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh.')); };\n        img.src = url;\n      });\n    },\n    async onPickFiles(e) {\n      const files = [...(e.target.files || [])];\n      e.target.value = '';\n      this.faceFeedback = ''; this.faceFeedbackErr = false; this.badPhotoIndex = null;\n      for (const f of files) {\n        if (this.photoQueue.length >= 12) break;\n        try {\n          const dataUrl = await this.compressBlob(f);\n          this.photoQueue.push(dataUrl);\n        } catch {}\n      }\n    },\n    async snapFromCamera() {\n      if (this.snapping || this.photoQueue.length >= 12) return;\n      this.snapping = true; this.faceFeedback = ''; this.faceFeedbackErr = false; this.badPhotoIndex = null;\n      try {\n        const res = await fetch('/cam-preview?t=' + Date.now(), { cache: 'no-store' });\n        if (!res.ok) throw Error('Chưa có ảnh mới từ camera OV3660.');\n        const dataUrl = await this.compressBlob(await res.blob());\n        this.photoQueue.push(dataUrl);\n        this.faceFeedback = 'Đã thêm 1 ảnh từ camera OV3660 (' + this.photoQueue.length + ' ảnh).';\n      } catch (err) {\n        this.faceFeedback = err.message; this.faceFeedbackErr = true;\n      } finally { this.snapping = false; }\n    },\n    removeQueued(idx) {\n      this.photoQueue.splice(idx, 1);\n      this.badPhotoIndex = null;\n    },\n    clearQueue() {\n      this.photoQueue = []; this.badPhotoIndex = null; this.faceFeedback = '';\n    },\n    prefillPerson(name) {\n      this.faceName = name;\n      this.faceFeedback = 'Đã chọn \"' + name + '\" — thêm 2–12 ảnh mới để cập nhật.';\n      this.faceFeedbackErr = false;\n    },\n    async submitEnroll() {\n      if (!this.canEnroll || this.enrolling) return;\n      this.enrolling = true; this.faceFeedback = ''; this.faceFeedbackErr = false; this.badPhotoIndex = null;\n      try {\n        const res = await fetch('/cam-faces', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ name: this.faceName.trim(), images: this.photoQueue })\n        });\n        const data = await res.json().catch(() => ({}));\n        if (!res.ok || !data.ok) {\n          if (data.photo_index) this.badPhotoIndex = data.photo_index;\n          throw Error(data.detail || 'Đăng ký chưa thành công.');\n        }\n        this.people = data.people || [];\n        this.peopleLoaded = true;\n        this.avatarNonce = Date.now();\n        this.photoQueue = [];\n        this.faceName = '';\n        this.faceFeedback = 'Đã lưu \"' + data.person.name + '\" (' + data.person.samples + ' ảnh). Có hiệu lực ngay!';\n      } catch (err) {\n        this.faceFeedback = err.message; this.faceFeedbackErr = true;\n      } finally { this.enrolling = false; }\n    },\n    async deletePerson(name) {\n      if (!window.confirm('Xóa người quen \"' + name + '\"?')) return;\n      try {\n        const res = await fetch('/cam-faces/delete', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ name })\n        });\n        const data = await res.json().catch(() => ({}));\n        if (!res.ok || !data.ok) throw Error(data.detail || 'Chưa xóa được.');\n        this.people = data.people || [];\n        this.feedback = 'Đã xóa \"' + name + '\" khỏi danh sách người quen.';\n      } catch (err) { this.feedback = err.message; }\n    },\n    /* --- Zone Editor --- */\n    closeZone() { this.editing = false; this.imageReady = false; this.drag = null; this.releasePhoto(); },\n    async openZone() {\n      if (this.sending) return;\n      this.sending = true;\n      try {\n        const saved = await fetch('/cam-zone', { cache: 'no-store' });\n        if (!saved.ok) throw Error('Chưa đọc được vùng từ PC.');\n        const zone = (await saved.json()).zone;\n        let res = await fetch('/cam-preview', { cache: 'no-store' });\n        if (!res.ok && this.photo) res = await fetch('/cam-photo/' + encodeURIComponent(this.photo.id), { cache: 'no-store' });\n        if (!res.ok) throw Error('Chưa có ảnh. Chờ camera gửi ảnh hoặc chụp bằng lệnh c.');\n        this.releasePhoto();\n        this.zonePhoto = URL.createObjectURL(await res.blob());\n        this.rectangle = zone.rect && zone.rect.slice();\n        this.zoneVersion = zone.version;\n        this.imageReady = false; this.editing = true; this.feedback = '';\n      } catch (e) { this.feedback = e.message; } finally { this.sending = false; }\n    },\n    point(e) {\n      const b = e.currentTarget.getBoundingClientRect();\n      return [Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), Math.max(0, Math.min(1, (e.clientY - b.top) / b.height))];\n    },\n    beginDraw(e) {\n      if (!this.imageReady || this.sending || this.drag || e.button !== 0) return;\n      e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);\n      this.drag = { id: e.pointerId, start: this.point(e), prior: this.rectangle };\n      this.rectangle = null;\n    },\n    moveDraw(e) {\n      if (this.drag?.id !== e.pointerId) return;\n      const [x, y] = this.drag.start, [a, b] = this.point(e);\n      this.rectangle = [Math.min(x, a), Math.min(y, b), Math.max(x, a), Math.max(y, b)];\n    },\n    endDraw(e) {\n      if (this.drag?.id !== e.pointerId) return;\n      this.moveDraw(e);\n      const [x, y, r, b] = this.rectangle;\n      if (r - x < .01 || b - y < .01) this.rectangle = this.drag.prior;\n      this.drag = null;\n    },\n    cancelDraw(e) { if (this.drag?.id === e.pointerId) { this.rectangle = this.drag.prior; this.drag = null; } },\n    async saveZone(rect) {\n      if (this.sending) return;\n      this.sending = true;\n      try {\n        const res = await fetch('/cam-zone', {\n          method: 'POST', headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ rect, version: this.zoneVersion })\n        });\n        const data = await res.json();\n        if (res.status === 409) { this.closeZone(); throw Error('Vùng đã được sửa ở thiết bị khác. Mở lại ảnh để vẽ.'); }\n        if (!res.ok || !data.ok) throw Error('PC chưa xác nhận lưu vùng.');\n        this.closeZone(); this.feedback = rect ? 'Đã lưu vùng cấm.' : 'Đã xóa vùng cấm.';\n      } catch (e) { this.feedback = e.message; } finally { this.sending = false; }\n    },\n    async resetReference() {\n      if (!window.confirm('Dùng cảnh đang nhìn thấy làm cảnh chuẩn mới?')) return;\n      try {\n        const res = await fetch('/cam-reference', {\n          method: 'POST', headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ reset: true })\n        });\n        this.feedback = res.ok ? 'Đã yêu cầu học lại cảnh khi ảnh ổn định.' : 'PC chưa xác nhận.';\n      } catch (e) { this.feedback = 'Chưa kết nối được PC.'; }\n    },\n    command(action, value) {\n      this.send({ payload: { action, value } });\n      this.feedback = 'Đã gửi lệnh tới máy chủ camera.';\n    }\n  }\n}\n</script>\n<style>\n.nrdb-ui-group, .nrdb-ui-group .v-card { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }\n.sc-app { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, system-ui, sans-serif; max-width: 540px; margin: 0 auto; padding: 14px 14px 86px; color: #e8f1ee; background: #0b1316; min-height: 100vh; box-sizing: border-box; }\n.sc-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }\n.sc-brand { display: flex; align-items: center; gap: 10px; }\n.sc-logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #059669, #10b981); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 14px rgba(16,185,129,.28); }\n.sc-logo svg { width: 22px; height: 22px; }\n.sc-title { font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 6px; color: #f8fafc; }\n.sc-cam-tag { font-size: .72rem; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: #16272c; color: #6ee7b7; border: 1px solid #203b42; }\n.sc-sub { font-size: .78rem; color: #8aa49e; margin-top: 2px; }\n.sc-live-pill { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; font-weight: 600; padding: 5px 10px; border-radius: 99px; background: #2a1719; color: #fca5a5; border: 1px solid #572529; }\n.sc-live-pill.on { background: #0d2b22; color: #6ee7b7; border-color: #165944; }\n.sc-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; display: inline-block; }\n.sc-live-pill.on .sc-dot, .sc-chip.ok .sc-dot { background: #10b981; box-shadow: 0 0 6px #10b981; }\n.sc-nudge { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border-radius: 14px; margin-bottom: 12px; background: linear-gradient(135deg, #0d2e26, #13282f); border: 1px solid #1d5a48; cursor: pointer; }\n.sc-nudge-title { font-size: .85rem; font-weight: 700; color: #a7f3d0; }\n.sc-nudge-sub { font-size: .75rem; color: #9db9b1; margin-top: 2px; }\n.sc-nudge-cta { font-size: .78rem; font-weight: 700; padding: 5px 10px; border-radius: 99px; background: #059669; color: #fff; flex-shrink: 0; }\n.sc-status-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }\n.sc-chip { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; color: #9db3ad; background: #131f24; border: 1px solid #1e3138; padding: 5px 9px; border-radius: 8px; }\n.sc-chip.ok { color: #d1fae5; border-color: #1b4338; }\n.sc-alert-bar { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 14px; margin-bottom: 12px; border: 1px solid #1c3a32; background: linear-gradient(180deg, #102520, #0d1d1a); }\n.sc-alert-bar.warn { border-color: #78350f; background: linear-gradient(180deg, #2d1b0b, #1f1309); }\n.sc-alert-bar.danger { border-color: #b91c1c; background: linear-gradient(180deg, #450a0a, #2b0909); }\n.sc-alert-icon { width: 22px; height: 22px; color: #34d399; flex-shrink: 0; }\n.sc-alert-bar.warn .sc-alert-icon { color: #fbbf24; }\n.sc-alert-bar.danger .sc-alert-icon { color: #f87171; }\n.sc-alert-title { font-size: .86rem; font-weight: 700; color: #f1f5f9; }\n.sc-alert-desc { font-size: .78rem; color: #9cb4ae; margin-top: 1px; }\n.sc-alert-bar.danger .sc-alert-desc { color: #fecaca; }\n.sc-warn-card { background: #2c1d0d; border: 1px solid #854d0e; color: #fde68a; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: .82rem; display: flex; flex-direction: column; gap: 8px; }\n.sc-card { background: #121e23; border: 1px solid #1e3239; border-radius: 16px; padding: 13px; margin-bottom: 12px; }\n.sc-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }\n.sc-card-label { font-size: .86rem; font-weight: 700; color: #dce9e5; }\n.sc-mono { font: .72rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #7fa098; }\n.sc-mode-pill, .sc-count { font-size: .74rem; color: #6ee7b7; background: #0e2a23; padding: 2px 9px; border-radius: 99px; }\n.sc-frame { position: relative; border-radius: 12px; overflow: hidden; background: #060b0d; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; }\n.sc-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.sc-frame-badge { position: absolute; left: 10px; bottom: 10px; background: rgba(7, 13, 16, .78); backdrop-filter: blur(6px); color: #f1f5f9; font-size: .75rem; font-weight: 600; padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); display: inline-flex; align-items: center; gap: 6px; }\n.sc-live-badge { background: rgba(185, 28, 28, .88); border-color: rgba(254, 202, 202, .35); }\n.sc-live-badge .sc-dot { background: #fff; box-shadow: 0 0 6px #fff; }\n.sc-live-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 700; padding: 5px 10px; border-radius: 99px; border: 1px solid #24404a; background: #16272d; color: #c7ddd7; cursor: pointer; }\n.sc-live-toggle .sc-dot { background: #64748b; }\n.sc-live-toggle.on { background: #7f1d1d; border-color: #ef4444; color: #fff; }\n.sc-live-toggle.on .sc-dot { background: #f87171; box-shadow: 0 0 6px #ef4444; }\n.sc-empty-frame { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #5f7a74; font-size: .82rem; padding: 16px; text-align: center; }\n.sc-empty-frame svg { width: 34px; height: 34px; }\n.sc-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }\n.sc-mode-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 11px 4px; border-radius: 12px; border: 1px solid #223840; background: #17262c; color: #a7c0b9; font-size: .76rem; font-weight: 600; cursor: pointer; transition: all .15s ease; min-height: 64px; }\n.sc-mode-btn .sc-mode-ico { width: 20px; height: 20px; display: flex; }\n.sc-mode-btn .sc-mode-ico svg { width: 20px; height: 20px; }\n.sc-mode-btn.active { background: linear-gradient(180deg, #059669, #047857); border-color: #34d399; color: #ffffff; box-shadow: 0 4px 12px rgba(5,150,105,.35); }\n.sc-mode-hint { font-size: .76rem; color: #8aa59e; margin: 9px 0 0; line-height: 1.4; }\n.sc-actions { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }\n.sc-act { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 8px; border-radius: 13px; border: 1px solid transparent; font-size: .8rem; font-weight: 700; cursor: pointer; }\n.sc-act svg { width: 17px; height: 17px; flex-shrink: 0; }\n.sc-act-danger { background: linear-gradient(180deg, #dc2626, #b91c1c); color: #fff; box-shadow: 0 4px 12px rgba(220,38,38,.3); }\n.sc-act-secondary { background: #16242a; border-color: #253d46; color: #d8e7e3; }\n.sc-act:disabled { opacity: .45; cursor: not-allowed; }\n.sc-toast { background: #132c25; border: 1px solid #1e5243; color: #a7f3d0; font-size: .8rem; padding: 9px 12px; border-radius: 10px; margin: 0 0 12px; }\n.sc-hint { font-size: .78rem; color: #9db3ad; margin: 0 0 10px; line-height: 1.45; }\n.sc-input { width: 100%; padding: 11px 12px; border-radius: 11px; border: 1px solid #28424b; background: #0d171b; color: #f1f5f9; font-size: .9rem; margin-bottom: 10px; box-sizing: border-box; outline: none; }\n.sc-input:focus { border-color: #10b981; }\n.sc-face-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }\n.sc-btn, .sc-btn-sm { min-height: 42px; padding: 8px 12px; border-radius: 11px; font-size: .8rem; font-weight: 650; cursor: pointer; border: 1px solid #2b454e; background: #1a2c33; color: #e2efec; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }\n.sc-btn svg { width: 16px; height: 16px; flex-shrink: 0; }\n.sc-btn-primary { background: #059669; border-color: #10b981; color: #fff; }\n.sc-btn:disabled { opacity: .45; cursor: not-allowed; }\n.sc-q-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }\n.sc-q-item { position: relative; aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; border: 2px solid #243b43; background: #060b0d; }\n.sc-q-item.bad { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.35); }\n.sc-q-item img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.sc-q-num { position: absolute; left: 4px; top: 4px; font-size: .66rem; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: rgba(6,11,13,.8); color: #fff; }\n.sc-q-del { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(220,38,38,.92); color: #fff; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }\n.sc-inline { padding: 9px 11px; border-radius: 10px; font-size: .8rem; margin-bottom: 10px; background: #0f2c24; border: 1px solid #1e5746; color: #a7f3d0; line-height: 1.4; }\n.sc-inline.err { background: #311518; border-color: #7f1d1d; color: #fecaca; }\n.sc-enroll-row { display: flex; gap: 8px; margin-bottom: 8px; }\n.sc-enroll-row .sc-btn-primary { flex: 1; }\n.sc-tip { font-size: .74rem; color: #84a099; line-height: 1.4; }\n.sc-people { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }\n.sc-person { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: #16242a; border: 1px solid #21373f; }\n.sc-avatar { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-weight: 700; font-size: .95rem; display: flex; align-items: center; justify-content: center; border: 2px solid #1f3c37; }\n.sc-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.sc-person-info { flex: 1; min-width: 0; }\n.sc-person-name { font-size: .88rem; font-weight: 700; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.sc-person-meta { font-size: .73rem; color: #88a39c; margin-top: 2px; }\n.sc-mini-btn { font-size: .74rem; font-weight: 650; padding: 5px 10px; border-radius: 8px; border: 1px solid #27404a; background: #1a2c33; color: #d6e7e2; cursor: pointer; flex-shrink: 0; }\n.sc-mini-primary { background: #059669; border-color: #10b981; color: #fff; }\n.sc-mini-del { border-color: #5c2428; background: #2c1518; color: #fca5a5; }\n.sc-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }\n.sc-filter { font-size: .75rem; font-weight: 600; padding: 5px 11px; border-radius: 99px; border: 1px solid #233942; background: #16242a; color: #9ab3ac; cursor: pointer; }\n.sc-filter.active { background: #059669; border-color: #10b981; color: #fff; }\n.sc-draw { position: relative; touch-action: none; user-select: none; line-height: 0; border-radius: 10px; overflow: hidden; background: #060b0d; }\n.sc-draw img { display: block; width: 100%; height: auto; pointer-events: none; }\n.sc-boundary { position: absolute; pointer-events: none; border: 2px solid #facc15; background: rgba(250,204,21,.22); box-sizing: border-box; }\n.sc-editor-actions { display: flex; gap: 8px; margin-top: 10px; }\n.sc-editor-actions .sc-btn-primary { flex: 1; }\n.sc-empty-list { font-size: .82rem; color: #7a948e; margin: 4px 0; }\n.sc-events { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }\n.sc-ev-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: #17252b; border: 1px solid #21363e; cursor: pointer; }\n.sc-ev-row.selected { border-color: #10b981; background: #142a26; }\n.sc-ev-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }\n.sc-ev-dot.red { background: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,.55); }\n.sc-ev-dot.amber { background: #f59e0b; }\n.sc-ev-dot.green { background: #10b981; }\n.sc-ev-dot.slate { background: #64748b; }\n.sc-ev-body { flex: 1; min-width: 0; }\n.sc-ev-title { font-size: .84rem; font-weight: 600; color: #edf5f3; }\n.sc-ev-meta { font-size: .74rem; color: #87a19b; margin-top: 2px; }\n.sc-ev-tag { font-size: .72rem; font-weight: 600; color: #6ee7b7; background: #0d2b22; border: 1px solid #165944; padding: 4px 8px; border-radius: 8px; flex-shrink: 0; }\n.sc-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #1e3239; }\n.sc-setting-title { font-size: .84rem; font-weight: 650; color: #e6f2ee; }\n.sc-setting-sub { font-size: .74rem; color: #84a099; margin-top: 2px; }\n.sc-guide { margin: 0; padding-left: 18px; font-size: .8rem; color: #a7c0b9; display: flex; flex-direction: column; gap: 7px; line-height: 1.45; }\n.sc-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 540px; display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(13, 22, 26, .96); backdrop-filter: blur(10px); border-top: 1px solid #1f343c; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); z-index: 40; }\n.sc-nav-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; border: 0; background: transparent; color: #7e9a93; font-size: .7rem; font-weight: 650; cursor: pointer; border-radius: 10px; }\n.sc-nav-btn svg { width: 20px; height: 20px; }\n.sc-nav-btn.active { color: #34d399; background: rgba(16,185,129,.1); }\n.sc-nav-badge { position: absolute; top: 3px; right: 16%; font-size: .64rem; font-weight: 700; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #10b981; color: #052e1e; display: inline-flex; align-items: center; justify-content: center; }\n</style>",
+    "templateScope": "local",
+    "storeOutMessages": false,
+    "passthru": false,
+    "resendOnRefresh": false,
+    "x": 600,
+    "y": 240,
+    "wires": [
+      [
+        "command"
+      ]
+    ]
+  },
+  {
+    "id": "startup",
+    "type": "inject",
+    "z": "ov-tab",
+    "name": "Kết nối MQTT",
+    "once": true,
+    "onceDelay": "0.5",
+    "props": [],
+    "x": 110,
+    "y": 60,
+    "wires": [
+      [
+        "connect"
+      ]
+    ]
+  },
+  {
+    "id": "connect",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Tài khoản dashboard",
+    "func": "const username=env.get(\"DASH_MQTT_USER\"), password=env.get(\"DASH_MQTT_PASSWORD\");\nif(!username||!password)return null;\nreturn {action:\"connect\",broker:{broker:env.get(\"MQTT_HOST\")||\"127.0.0.1\",port:Number(env.get(\"MQTT_PORT\")||1883),username,password}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 335,
+    "y": 60,
+    "wires": [
+      [
+        "out"
+      ]
+    ]
+  },
+  {
+    "id": "in",
+    "type": "mqtt in",
+    "z": "ov-tab",
+    "name": "Trạng thái MQTT",
+    "topic": "home/+/status/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "ov-broker",
+    "inputs": 0,
+    "x": 115,
+    "y": 120,
+    "wires": [
+      [
+        "receive"
+      ]
+    ]
+  },
+  {
+    "id": "ev",
+    "type": "mqtt in",
+    "z": "ov-tab",
+    "name": "Sự kiện nhận diện",
+    "topic": "home/+/event/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "ov-broker",
+    "inputs": 0,
+    "x": 115,
+    "y": 165,
+    "wires": [
+      [
+        "receive"
+      ]
+    ]
+  },
+  {
+    "id": "receive",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Nhận trạng thái",
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\"; if(!msg.topic.startsWith(\"home/\"+cam+\"/\"))return null;\nconst sub=msg.topic.split(\"/\").slice(2).join(\"/\");\nif(sub===\"status/health\" && typeof msg.payload===\"object\")flow.set(\"snapshot\",msg.payload);\nif(sub===\"status/device\")flow.set(\"device\",msg.payload);\nif(sub===\"status/server\")flow.set(\"serverMqtt\",msg.payload===\"online\");\nreturn {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 345,
+    "y": 130,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "status",
+    "type": "status",
+    "z": "ov-tab",
+    "name": "Trạng thái broker",
+    "scope": [
+      "in"
+    ],
+    "x": 110,
+    "y": 215,
+    "wires": [
+      [
+        "broker-status"
+      ]
+    ]
+  },
+  {
+    "id": "broker-status",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Ghi nhận kết nối",
+    "func": "flow.set(\"broker\",msg.status?.fill===\"green\"); return {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 345,
+    "y": 195,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "render",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Cập nhật màn hình",
+    "func": "const s=flow.get(\"snapshot\")||{};\nconst last=flow.get(\"pcAt\")||0;const now=Date.now()/1000;const pc=(now-last<7)||(flow.get(\"serverMqtt\")&&now-(s.server_time||0)<5);\nreturn {payload:{...s,online:pc&&!!s.seen&&now-s.seen<=30,pc:!!pc,broker:!!flow.get(\"broker\"),device:flow.get(\"device\")}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 540,
+    "y": 170,
+    "wires": [
+      [
+        "ui"
+      ]
+    ]
+  },
+  {
+    "id": "out",
+    "type": "mqtt out",
+    "z": "ov-tab",
+    "name": "Lệnh tới PC",
+    "topic": "",
+    "qos": "1",
+    "retain": "",
+    "broker": "ov-broker",
+    "x": 815,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "command",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Lệnh có thời hạn",
+    "func": "const op=msg.payload?.action, val=msg.payload?.value,cam=env.get(\"CAMERA_ID\")||\"cam01\";\nif(![\"silence\",\"siren_test\",\"arm_mode\"].includes(op)||op===\"arm_mode\"&&![\"home\",\"away\",\"night\",\"disarmed\"].includes(val))return null;\nconst cmd={id:msg._msgid,at:Date.now()/1000,value:val};\nconst mqtt={topic:\"home/\"+cam+\"/cmd/\"+op,payload:JSON.stringify(cmd),qos:1,retain:op===\"arm_mode\"};\nif(op!==\"silence\")return [mqtt,null];\nreturn [mqtt,{url:(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/silence?camera=\"+encodeURIComponent(cam),headers:{\"X-Node-Key\":env.get(\"NODE_RED_KEY\"),\"Content-Type\":\"application/json\"},payload:JSON.stringify(cmd)}];",
+    "outputs": 2,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 785,
+    "y": 245,
+    "wires": [
+      [
+        "out"
+      ],
+      [
+        "stop-http"
+      ]
+    ]
+  },
+  {
+    "id": "stop-http",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Tắt qua HTTP dự phòng",
+    "method": "POST",
+    "ret": "txt",
+    "url": "",
+    "senderr": false,
+    "x": 1020,
+    "y": 275,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tick",
+    "type": "inject",
+    "z": "ov-tab",
+    "name": "Theo dõi PC",
+    "once": true,
+    "onceDelay": "1",
+    "repeat": "3",
+    "props": [],
+    "x": 100,
+    "y": 340,
+    "wires": [
+      [
+        "ask",
+        "offline-check"
+      ]
+    ]
+  },
+  {
+    "id": "ask",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Đọc dữ liệu PC",
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";return {url:(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/state?camera=\"+encodeURIComponent(cam),headers:{\"X-Node-Key\":env.get(\"NODE_RED_KEY\")},requestTimeout:1500};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 330,
+    "y": 320,
+    "wires": [
+      [
+        "readpc"
+      ]
+    ]
+  },
+  {
+    "id": "readpc",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC nội bộ",
+    "method": "GET",
+    "ret": "obj",
+    "url": "",
+    "senderr": false,
+    "x": 535,
+    "y": 320,
+    "wires": [
+      [
+        "check"
+      ]
+    ]
+  },
+  {
+    "id": "check",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Cập nhật từ HTTP",
+    "func": "if(msg.statusCode===200 && msg.payload?.camera){flow.set(\"pcAt\",Date.now()/1000);flow.set(\"snapshot\",msg.payload);flow.set(\"warned\",false);}return {};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 760,
+    "y": 320,
+    "wires": [
+      [
+        "render"
+      ]
+    ]
+  },
+  {
+    "id": "offline-check",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Telegram khi PC mất liên lạc",
+    "func": "const now=Date.now()/1000;let start=context.get(\"start\");if(!start){context.set(\"start\",now);start=now;}\nconst last=flow.get(\"pcAt\")||start;if(now-last<30||flow.get(\"warned\"))return null;\nconst token=env.get(\"TELEGRAM_BOT_TOKEN\"),chat=env.get(\"TELEGRAM_CHAT_ID\");if(!chat||!token)return null;\nflow.set(\"warned\",true);return {url:\"https://api.telegram.org/bot\"+token+\"/sendMessage\",headers:{\"Content-Type\":\"application/json\"},payload:{chat_id:chat,text:\"Máy chủ camera đã mất liên lạc trên 30 giây.\"}};",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 340,
+    "y": 385,
+    "wires": [
+      [
+        "telegram"
+      ]
+    ]
+  },
+  {
+    "id": "telegram",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Báo mất PC",
+    "method": "POST",
+    "ret": "txt",
+    "url": "",
+    "senderr": false,
+    "x": 580,
+    "y": 385,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "photo-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "Ảnh có đăng nhập",
+    "url": "/cam-photo/:event",
+    "method": "get",
+    "upload": false,
+    "x": 115,
+    "y": 470,
+    "wires": [
+      [
+        "photo-route"
+      ]
+    ]
+  },
+  {
+    "id": "photo-route",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Chọn ảnh sự kiện",
+    "func": "const event=msg.req.params.event,cam=env.get(\"CAMERA_ID\")||\"cam01\";\nif(!/^[a-zA-Z0-9_-]{1,48}$/.test(event)){msg.statusCode=400;msg.payload=\"Sai ma\";return [null,msg];}\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/photo?camera=\"+encodeURIComponent(cam)+\"&event=\"+encodeURIComponent(event);\nreturn [msg,null];",
+    "outputs": 2,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 330,
+    "y": 460,
+    "wires": [
+      [
+        "image-http"
+      ],
+      [
+        "image-response"
+      ]
+    ]
+  },
+  {
+    "id": "image-http",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "Đọc JPEG tại PC",
+    "method": "GET",
+    "ret": "bin",
+    "url": "",
+    "senderr": false,
+    "x": 530,
+    "y": 460,
+    "wires": [
+      [
+        "image-head"
+      ]
+    ]
+  },
+  {
+    "id": "image-head",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Trả JPEG",
+    "func": "msg.statusCode=msg.statusCode===200?200:404;msg.headers={\"Content-Type\":msg.statusCode===200?\"image/jpeg\":\"text/plain\",\"Cache-Control\":\"no-store\",\"X-Content-Type-Options\":\"nosniff\"};if(msg.statusCode!==200)msg.payload=\"Chua co anh\";return msg;",
+    "outputs": 1,
+    "libs": [],
+    "initialize": "",
+    "finalize": "",
+    "noerr": 0,
+    "x": 750,
+    "y": 460,
+    "wires": [
+      [
+        "image-response"
+      ]
+    ]
+  },
+  {
+    "id": "image-response",
+    "type": "http response",
+    "z": "ov-tab",
+    "name": "Ảnh trên điện thoại",
+    "x": 955,
+    "y": 460,
+    "wires": []
+  },
+  {
+    "id": "zone-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-zone",
+    "x": 145,
+    "y": 520,
+    "wires": [
+      [
+        "zone-up"
+      ]
+    ],
+    "url": "/cam-zone",
+    "method": "post",
+    "upload": false
+  },
+  {
+    "id": "zone-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · zone",
+    "x": 365,
+    "y": 520,
+    "wires": [
+      [
+        "zone-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/zone?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\nmsg.headers[\"Content-Type\"]=\"application/json\";msg.payload=JSON.stringify(msg.payload || {});\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 520,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "POST",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  },
+  {
+    "id": "reset-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-reference",
+    "x": 145,
+    "y": 578,
+    "wires": [
+      [
+        "reset-up"
+      ]
+    ],
+    "url": "/cam-reference",
+    "method": "post",
+    "upload": false
+  },
+  {
+    "id": "reset-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · reference",
+    "x": 365,
+    "y": 578,
+    "wires": [
+      [
+        "reset-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/reference?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\nmsg.headers[\"Content-Type\"]=\"application/json\";msg.payload=JSON.stringify(msg.payload || {});\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "reset-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 578,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "POST",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  },
+  {
+    "id": "preview-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-preview",
+    "x": 145,
+    "y": 636,
+    "wires": [
+      [
+        "preview-up"
+      ]
+    ],
+    "url": "/cam-preview",
+    "method": "get",
+    "upload": false
+  },
+  {
+    "id": "preview-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · preview",
+    "x": 365,
+    "y": 636,
+    "wires": [
+      [
+        "preview-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/preview?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\n\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "preview-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC GET",
+    "x": 565,
+    "y": 636,
+    "wires": [
+      [
+        "image-head"
+      ]
+    ],
+    "method": "GET",
+    "url": "",
+    "ret": "bin",
+    "senderr": false
+  },
+  {
+    "id": "zone-reply",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "Xác nhận từ PC",
+    "x": 780,
+    "y": 550,
+    "wires": [
+      [
+        "image-response"
+      ]
+    ],
+    "func": "const s=Number(msg.statusCode);\nmsg.statusCode=[200,400,403,409].includes(s)?s:503;\nmsg.headers={\"Content-Type\":\"application/json\",\"Cache-Control\":\"no-store\"};\nif(msg.statusCode===503)msg.payload=JSON.stringify({error:\"pc_unavailable\"});return msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-get-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-zone",
+    "x": 145,
+    "y": 720,
+    "wires": [
+      [
+        "zone-get-up"
+      ]
+    ],
+    "url": "/cam-zone",
+    "method": "get",
+    "upload": false
+  },
+  {
+    "id": "zone-get-up",
+    "type": "function",
+    "z": "ov-tab",
+    "name": "PC · zone",
+    "x": 365,
+    "y": 720,
+    "wires": [
+      [
+        "zone-get-req"
+      ]
+    ],
+    "func": "const cam=env.get(\"CAMERA_ID\")||\"cam01\";\nmsg.url=(env.get(\"CAM_PC\")||\"http://127.0.0.1:8000\")+\"/bridge/zone?camera=\"+encodeURIComponent(cam);\nmsg.headers={\"X-Node-Key\":env.get(\"NODE_RED_KEY\")};msg.requestTimeout=2500;\n\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "zone-get-req",
+    "type": "http request",
+    "z": "ov-tab",
+    "name": "PC POST",
+    "x": 565,
+    "y": 720,
+    "wires": [
+      [
+        "zone-reply"
+      ]
+    ],
+    "method": "GET",
+    "url": "",
+    "ret": "txt",
+    "senderr": false
+  },
+  {
+    "id": "stream-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-stream",
+    "url": "/cam-stream",
+    "method": "get",
+    "upload": false,
+    "x": 145,
+    "y": 780,
+    "wires": []
+  },
+  {
+    "id": "faces-get-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-faces GET",
+    "url": "/cam-faces",
+    "method": "get",
+    "upload": false,
+    "x": 145,
+    "y": 830,
+    "wires": []
+  },
+  {
+    "id": "faces-avatar-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-faces/avatar",
+    "url": "/cam-faces/avatar",
+    "method": "get",
+    "upload": false,
+    "x": 155,
+    "y": 880,
+    "wires": []
+  },
+  {
+    "id": "faces-post-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-faces POST",
+    "url": "/cam-faces",
+    "method": "post",
+    "upload": false,
+    "x": 145,
+    "y": 930,
+    "wires": []
+  },
+  {
+    "id": "faces-del-in",
+    "type": "http in",
+    "z": "ov-tab",
+    "name": "/cam-faces/delete",
+    "url": "/cam-faces/delete",
+    "method": "post",
+    "upload": false,
+    "x": 155,
+    "y": 980,
+    "wires": []
+  }
+]

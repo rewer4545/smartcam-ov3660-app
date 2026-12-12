@@ -1,0 +1,77 @@
+[
+  {
+    "id": "ov_flow",
+    "type": "tab",
+    "label": "Camera OV3660",
+    "disabled": false,
+    "info": "Dùng NODE_RED_KEY giống PC. Debug hiển thị sự kiện mới."
+  },
+  {
+    "id": "ov_in",
+    "type": "http in",
+    "z": "ov_flow",
+    "name": "Nhận sự kiện OV3660",
+    "url": "/ov3660/event",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 155,
+    "y": 100,
+    "wires": [
+      [
+        "ov_filter"
+      ]
+    ]
+  },
+  {
+    "id": "ov_filter",
+    "type": "function",
+    "z": "ov_flow",
+    "name": "Kiểm tra khóa và trùng sự kiện",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 100,
+    "wires": [
+      [
+        "ov_reply"
+      ],
+      [
+        "ov_debug"
+      ]
+    ],
+    "func": "const secret = env.get(\"NODE_RED_KEY\");\nconst header = msg.req.headers[\"x-node-key\"];\nfunction reply(code, body) {\n    msg.statusCode = code;\n    msg.payload = body;\n    return msg;\n}\nif (!secret || header !== secret) return [reply(403, {ok:false}), null];\nconst event = msg.payload;\nif (!event || typeof event.id !== \"string\" || event.id.length > 128 ||\n    ![\"alarm\",\"observation\"].includes(event.kind)) return [reply(400,{ok:false}),null];\nconst ids = flow.get(\"ov_event_ids\") || [];\nif (ids.includes(event.id)) return [reply(200,{ok:true, duplicate:true}),null];\nids.push(event.id);\nflow.set(\"ov_event_ids\", ids.slice(-512));\nreturn [reply(200,{ok:true}), {payload:event}];"
+  },
+  {
+    "id": "ov_reply",
+    "type": "http response",
+    "z": "ov_flow",
+    "name": "Phản hồi PC",
+    "statusCode": "",
+    "headers": {},
+    "x": 680,
+    "y": 75,
+    "wires": []
+  },
+  {
+    "id": "ov_debug",
+    "type": "debug",
+    "z": "ov_flow",
+    "name": "Sự kiện mới",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.decision",
+    "statusType": "msg",
+    "x": 690,
+    "y": 145,
+    "wires": []
+  }
+]

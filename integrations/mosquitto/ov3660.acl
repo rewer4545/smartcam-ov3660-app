@@ -1,0 +1,22 @@
+user camera
+topic write home/cam01/status/online
+topic write home/cam01/status/device
+topic write home/cam01/event/motion
+topic read home/cam01/cmd/refresh
+
+user pc
+topic write home/cam01/status/server
+topic write home/cam01/status/health
+topic write home/cam01/event/detection
+topic write home/cam01/event/alarm
+topic write home/cam01/cmd/refresh
+topic read home/cam01/cmd/arm_mode
+topic read home/cam01/cmd/silence
+topic read home/cam01/cmd/siren_test
+
+user dashboard
+topic read home/cam01/status/#
+topic read home/cam01/event/#
+topic write home/cam01/cmd/arm_mode
+topic write home/cam01/cmd/silence
+topic write home/cam01/cmd/siren_test
