@@ -1,9 +1,7 @@
 # Smart Cam OV3660 · Hệ thống Camera An Ninh AI Cục Bộ (ESP32-S3 + PC + Android)
 
-> **Tải ứng dụng Android (`v1.1.0`, miễn phí, không cần Tailscale):**
+> **Tải ứng dụng Android:**
 > - [Tải trực tiếp `SmartCamOV3660.apk`](https://github.com/rewer4545/smartcam-ov3660-app/releases/download/v1.1.0/SmartCamOV3660.apk) · [Trang Release](https://github.com/rewer4545/smartcam-ov3660-app/releases/tag/v1.1.0) · [Mã QR tải app](android_app/MA_QR_TAI_APP.png)
-> - **Báo cáo đồ án:** [docs/BAO_CAO_DO_AN.md](docs/BAO_CAO_DO_AN.md) · **Kịch bản demo & slide:** [docs/KICH_BAN_DEMO_VA_SLIDE.md](docs/KICH_BAN_DEMO_VA_SLIDE.md)
-> - **Hướng dẫn app Android (LAN tự tìm UDP 37020 + 4G HTTPS):** [android_app/README.md](android_app/README.md)
 
 ## Tổng quan bản P1–P5 v3.2+
 
@@ -64,14 +62,3 @@ Với `ENABLE_SCENE_PROBES=true`, bo gửi một JPEG mỗi khoảng 1 giây khi
 
 Nếu ảnh tối hoặc đồng màu kéo dài, hay khung cảnh khác rõ so với cảnh chuẩn ít nhất 8 giây, dashboard hiển thị lý do để chủ kiểm tra. PC gửi Telegram hoặc SMS theo cấu hình. Tắt đèn, đồ vật lớn chắn ống kính và việc xoay camera có thể cho tín hiệu tương tự. Bấm **Đặt lại cảnh chuẩn** sau khi chủ ý đổi góc lắp và đã kiểm tra hình. Tại chế độ Disarmed, PC vẫn cung cấp ảnh gần nhất để cấu hình.
 
-## Nâng cấp từ bản cũ
-
-Dừng hai server trước khi chép `server/captures` và `server/state` từ bản cũ sang thư mục mới. Trình cài trên cùng tài khoản Windows tự dùng lại hồ sơ đã lưu. Dùng `cai_camera.cmd` để chuyển Wi-Fi và HTTP sang NVS. Nếu bo có dây PIR/relay/đèn hoặc cấu hình MQTT riêng, chuyển đúng các giá trị đó vào `settings.h` trước khi nạp. Bản sao nguyên firmware v3.1 nằm trong `sao_luu/firmware_OV3660_P1_v3_1.zip`.
-
-## Các bước tiếp theo trong gói
-
-- [Điều khiển trên điện thoại, Mosquitto, Telegram, SMS và khởi động cùng Windows](DIEN_THOAI.md).
-- [Đối chiếu v2/v3 bằng video 360p, số đo trên PC và ca còn bỏ sót](KIEM_THU_VIDEO.md).
-- [Bộ nghiệm thu trên bo, hiệu chuẩn ở 1–3 m và ghi log 72 giờ](THUC_DIA.md).
-
-Mô hình tiền huấn luyện và giấy phép đi kèm trong `models`. Phiên bản này giữ ngưỡng kích thước mặt 56 px, độ nét ảnh căn chuẩn 35, ngưỡng nhận quen 0,45 và ngưỡng người lạ 0,25. Một buổi quay màn hình chưa đủ để xác nhận mức thử 44 px / 20 hoặc tỉ lệ người lạ bị nhận nhầm thành quen.
