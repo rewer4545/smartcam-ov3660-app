@@ -1,0 +1,195 @@
+$ ov3660-p2-dev/.venv/bin/python -m unittest discover -v -s server -p test_*.py
+test_model_handles_and_service_connections (test_diagnostics.PcStatus.test_model_handles_and_service_connections) ... ok
+test_old_capture_and_removed_file (test_diagnostics.PcStatus.test_old_capture_and_removed_file) ... ok
+test_periodic_photo_competes_by_time_with_saved_photo (test_diagnostics.PcStatus.test_periodic_photo_competes_by_time_with_saved_photo) ... 127.0.0.1 - - [22/Nov/2026 01:56:28] "GET /console/preview?camera=cam01 HTTP/1.1" 401 -
+ok
+test_replay_photo_is_visible_before_analysis_and_cannot_mark_esp_online (test_diagnostics.PcStatus.test_replay_photo_is_visible_before_analysis_and_cannot_mark_esp_online) ... ok
+test_requires_the_local_console_session (test_diagnostics.PcStatus.test_requires_the_local_console_session) ... 127.0.0.1 - - [22/Nov/2026 01:56:28] "GET /console/system?camera=cam01 HTTP/1.1" 401 -
+127.0.0.1 - - [22/Nov/2026 01:56:28] "GET /console/system?camera=cam01 HTTP/1.1" 403 -
+127.0.0.1 - - [22/Nov/2026 01:56:28] "GET /console/system?camera=COM1 HTTP/1.1" 400 -
+127.0.0.1 - - [22/Nov/2026 01:56:28] "GET /console/system?camera=cam01 HTTP/1.1" 200 -
+ok
+test_only_signed_well_formed_requests (test_discovery.ServerDiscovery.test_only_signed_well_formed_requests) ... ok
+test_same_vector_as_firmware (test_discovery.ServerDiscovery.test_same_vector_as_firmware) ... ok
+test_udp_socket_and_stop (test_discovery.ServerDiscovery.test_udp_socket_and_stop) ... ok
+test_command_expiry_idempotency_and_stop (test_e2e_rules.Workflow.test_command_expiry_idempotency_and_stop) ... ok
+test_known_plus_one_frame_isolated_detection (test_e2e_rules.Workflow.test_known_plus_one_frame_isolated_detection) ... ok
+test_late_mode_and_test_after_stop (test_e2e_rules.Workflow.test_late_mode_and_test_after_stop) ... ok
+test_mask_hat_single_face_D_E_F_all_modes (test_e2e_rules.Workflow.test_mask_hat_single_face_D_E_F_all_modes) ... P2 cam01/event1: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event1/ket_qua.html
+P2 cam01/event2: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event2/ket_qua.html
+P2 cam01/event3: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event3/ket_qua.html
+P2 cam01/event4: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event4/ket_qua.html
+P2 cam01/event5: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event5/ket_qua.html
+P2 cam01/event6: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event6/ket_qua.html
+P2 cam01/event7: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event7/ket_qua.html
+P2 cam01/event8: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event8/ket_qua.html
+P2 cam01/event9: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event9/ket_qua.html
+P2 cam01/event10: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event10/ket_qua.html
+P2 cam01/event11: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event11/ket_qua.html
+P2 cam01/event12: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpb_2qf9st/captures/cam01/event12/ket_qua.html
+ok
+test_mode_matrix_A_B_C_G_H (test_e2e_rules.Workflow.test_mode_matrix_A_B_C_G_H) ... P2 cam01/event1: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event1/ket_qua.html
+P2 cam01/event2: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event2/ket_qua.html
+P2 cam01/event3: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event3/ket_qua.html
+P2 cam01/event4: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event4/ket_qua.html
+P2 cam01/event5: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event5/ket_qua.html
+P2 cam01/event6: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event6/ket_qua.html
+P2 cam01/event7: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event7/ket_qua.html
+P2 cam01/event8: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event8/ket_qua.html
+P2 cam01/event9: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event9/ket_qua.html
+P2 cam01/event10: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event10/ket_qua.html
+P2 cam01/event11: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event11/ket_qua.html
+P2 cam01/event12: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event12/ket_qua.html
+P2 cam01/event13: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event13/ket_qua.html
+P2 cam01/event14: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event14/ket_qua.html
+P2 cam01/event15: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event15/ket_qua.html
+P2 cam01/event16: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event16/ket_qua.html
+P2 cam01/event17: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event17/ket_qua.html
+P2 cam01/event18: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event18/ket_qua.html
+P2 cam01/event19: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event19/ket_qua.html
+P2 cam01/event20: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpiml6f1fc/captures/cam01/event20/ket_qua.html
+ok
+test_offline_notice_once_per_outage (test_e2e_rules.Workflow.test_offline_notice_once_per_outage) ... ok
+test_pet_without_second_burst_and_pet_in_home (test_e2e_rules.Workflow.test_pet_without_second_burst_and_pet_in_home) ... P2 cam01/event1: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpchnhd5jf/captures/cam01/event1/ket_qua.html
+P2 cam01/event2: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpchnhd5jf/captures/cam01/event2/ket_qua.html
+ok
+test_retry_known_cancels_only_matching_occupant (test_e2e_rules.Workflow.test_retry_known_cancels_only_matching_occupant) ... P2 cam01/event1: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpmgbzwokk/captures/cam01/event1/ket_qua.html
+P2 cam01/r5ad7e2595eb3f264b567: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpmgbzwokk/captures/cam01/r5ad7e2595eb3f264b567/ket_qua.html
+P2 cam01/ra6e3ea8919d784ed3f61: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpmgbzwokk/captures/cam01/ra6e3ea8919d784ed3f61/ket_qua.html
+ok
+test_silence_hold_cutoff_and_offline_restore (test_e2e_rules.Workflow.test_silence_hold_cutoff_and_offline_restore) ... P2 cam01/event1: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpt7ukx8lk/captures/cam01/event1/ket_qua.html
+P2 cam01/event2: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpt7ukx8lk/captures/cam01/event2/ket_qua.html
+P2 cam01/event3: person {'person': 5, 'dog': 0, 'cat': 0} -> /tmp/tmpt7ukx8lk/captures/cam01/event3/ket_qua.html
+ok
+test_two_pet_bursts_match_or_notify_without_a_siren (test_e2e_rules.Workflow.test_two_pet_bursts_match_or_notify_without_a_siren) ... P2 cam01/event1: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpugzlqbyy/captures/cam01/event1/ket_qua.html
+P2 cam01/rf65769fbb6dcb441f2e0: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpugzlqbyy/captures/cam01/rf65769fbb6dcb441f2e0/ket_qua.html
+P2 cam01/event3: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpugzlqbyy/captures/cam01/event3/ket_qua.html
+P2 cam01/r4f04e1cea8dc9a8c4dae: pet_only {'person': 0, 'dog': 0, 'cat': 5} -> /tmp/tmpugzlqbyy/captures/cam01/r4f04e1cea8dc9a8c4dae/ket_qua.html
+ok
+test_unclassified_pir_retries_then_clears_for_pet (test_e2e_rules.Workflow.test_unclassified_pir_retries_then_clears_for_pet) ... P2 cam01/event1: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmpb7qk4vsy/captures/cam01/event1/ket_qua.html
+P2 cam01/rfdeecae779c268ff46af: pet_only {'person': 0, 'dog': 5, 'cat': 0} -> /tmp/tmpb7qk4vsy/captures/cam01/rfdeecae779c268ff46af/ket_qua.html
+ok
+test_unclassified_sends_one_information_notice_per_minute (test_e2e_rules.Workflow.test_unclassified_sends_one_information_notice_per_minute) ... P2 cam01/event1: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmpfpmnqz9u/captures/cam01/event1/ket_qua.html
+P2 cam01/r6f8b21d5e648df2f3b0d: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmpfpmnqz9u/captures/cam01/r6f8b21d5e648df2f3b0d/ket_qua.html
+P2 cam01/event3: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmpfpmnqz9u/captures/cam01/event3/ket_qua.html
+P2 cam01/r39425f202296a4b52c69: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmpfpmnqz9u/captures/cam01/r39425f202296a4b52c69/ket_qua.html
+ok
+test_weak_person_requires_two_different_images_across_bursts (test_e2e_rules.Workflow.test_weak_person_requires_two_different_images_across_bursts) ... P2 cam01/event1: uncertain {'person': 1, 'dog': 0, 'cat': 0} -> /tmp/tmpbh4iga6s/captures/cam01/event1/ket_qua.html
+P2 cam01/r311e07ce77c7917c607f: uncertain {'person': 1, 'dog': 0, 'cat': 0} -> /tmp/tmpbh4iga6s/captures/cam01/r311e07ce77c7917c607f/ket_qua.html
+P2 cam01/event3: uncertain {'person': 1, 'dog': 0, 'cat': 0} -> /tmp/tmpbh4iga6s/captures/cam01/event3/ket_qua.html
+P2 cam01/raf8073f53ba6b81b3df5: uncertain {'person': 1, 'dog': 0, 'cat': 0} -> /tmp/tmpbh4iga6s/captures/cam01/raf8073f53ba6b81b3df5/ket_qua.html
+ok
+test_missing_expected_notice_includes_misses (test_field_tools.FieldTools.test_missing_expected_notice_includes_misses) ... ok
+test_recording_session_cannot_be_in_two_splits (test_field_tools.FieldTools.test_recording_session_cannot_be_in_two_splits) ... ok
+test_retention_keeps_pending_foreign_and_recent_files (test_field_tools.FieldTools.test_retention_keeps_pending_foreign_and_recent_files) ... ok
+test_real_model_and_updated_images (test_p2.ModelTest.test_real_model_and_updated_images) ... P2 cam01/test: uncertain {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmp0wcykz92/cam01/test/ket_qua.html
+P2 cam01/test: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmp0wcykz92/cam01/test/ket_qua.html
+ok
+test_secondary_view_needs_primary_evidence_for_that_class (test_p2.ModelTest.test_secondary_view_needs_primary_evidence_for_that_class) ... P2 cam01/trial: no_target {'person': 0, 'dog': 0, 'cat': 0} -> /tmp/tmp_anjbcjk/cam01/trial/ket_qua.html
+P2 cam01/trial: person {'person': 2, 'dog': 0, 'cat': 0} -> /tmp/tmp_anjbcjk/cam01/trial/ket_qua.html
+ok
+test_missing_and_unreadable_frames (test_p2.VoteTest.test_missing_and_unreadable_frames) ... ok
+test_mixed_people_and_pets_with_gap (test_p2.VoteTest.test_mixed_people_and_pets_with_gap) ... ok
+test_one_person_vote_prevents_pet_only (test_p2.VoteTest.test_one_person_vote_prevents_pet_only) ... ok
+test_two_boxes_in_one_frame (test_p2.VoteTest.test_two_boxes_in_one_frame) ... ok
+test_archives_and_stale_results (test_p5.ActionsTest.test_archives_and_stale_results) ... ok
+test_race_idempotent_then_silence_and_new_event (test_p5.ActionsTest.test_race_idempotent_then_silence_and_new_event) ... ok
+test_replay_legacy_or_archive_cannot_arm (test_p5.ActionsTest.test_replay_legacy_or_archive_cannot_arm) ... ok
+test_telegram_multipart_at_provider_boundary (test_p5.ActionsTest.test_telegram_multipart_at_provider_boundary) ... ok
+test_telegram_success_429_and_uncertain_delivery (test_p5.ActionsTest.test_telegram_success_429_and_uncertain_delivery) ... ok
+test_conflicting_clear_faces_stay_uncertain (test_p5.RulesTest.test_conflicting_clear_faces_stay_uncertain) ... ok
+test_distinct_strangers_cannot_combine (test_p5.RulesTest.test_distinct_strangers_cannot_combine) ... ok
+test_empty_ambiguous_and_missing_faces (test_p5.RulesTest.test_empty_ambiguous_and_missing_faces) ... ok
+test_gap_and_ambiguous_crossing (test_p5.RulesTest.test_gap_and_ambiguous_crossing) ... ok
+test_invalid_zone (test_p5.RulesTest.test_invalid_zone) ... ok
+test_known_turns_away (test_p5.RulesTest.test_known_turns_away) ... ok
+test_duplicate_jpegs_or_wrong_face_location_do_not_confirm (test_presence.CorroboratedPersonTest.test_duplicate_jpegs_or_wrong_face_location_do_not_confirm) ... ok
+test_faces_with_uncertain_pose_or_different_locations_do_not_confirm (test_presence.CorroboratedPersonTest.test_faces_with_uncertain_pose_or_different_locations_do_not_confirm) ... ok
+test_two_independent_detectors_and_frames_may_restore_body_box (test_presence.CorroboratedPersonTest.test_two_independent_detectors_and_frames_may_restore_body_box) ... ok
+test_concurrent_retry_and_conflicting_frame (test_server.UploadTest.test_concurrent_retry_and_conflicting_frame) ... 127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 409 -
+ok
+test_health_and_five_frame_burst (test_server.UploadTest.test_health_and_five_frame_burst) ... 127.0.0.1 - - [22/Nov/2026 01:56:31] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+127.0.0.1 - - [22/Nov/2026 01:56:31] "POST /api/frames HTTP/1.1" 201 -
+ok
+test_invalid_uploads_leave_no_files (test_server.UploadTest.test_invalid_uploads_leave_no_files) ... 127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 401 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 415 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 400 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 400 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 400 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 400 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /api/frames HTTP/1.1" 413 -
+ok
+test_pyserial_roundtrip_over_os_pty (test_usb_setup.UsbSetup.test_pyserial_roundtrip_over_os_pty) ... ok
+test_real_p5_handler_requires_authenticated_poll_with_this_receipt (test_usb_setup.UsbSetup.test_real_p5_handler_requires_authenticated_poll_with_this_receipt) ... 127.0.0.1 - - [22/Nov/2026 01:56:32] "POST /console/login HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /api/outputs HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /console/usb-status?camera=cam01&request_id=4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /api/outputs HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /console/usb-status?camera=cam01&request_id=4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /api/outputs HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /console/usb-status?camera=cam01&request_id=4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a HTTP/1.1" 200 -
+127.0.0.1 - - [22/Nov/2026 01:56:32] "GET /console/usb-status?camera=cam02&request_id=4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a HTTP/1.1" 200 -
+ok
+test_reject_other_firmware_and_nvs_error (test_usb_setup.UsbSetup.test_reject_other_firmware_and_nvs_error) ... ok
+test_ssid_and_fields (test_usb_setup.UsbSetup.test_ssid_and_fields) ... ok
+test_wait_and_receipt_visibility (test_usb_setup.UsbSetup.test_wait_and_receipt_visibility) ... ok
+test_cover_is_debounced_survives_restart_and_rearms (test_v3.CameraChanges.test_cover_is_debounced_survives_restart_and_rearms) ... ok
+test_disarmed_and_repeated_seq_never_open_visual_incidents (test_v3.CameraChanges.test_disarmed_and_repeated_seq_never_open_visual_incidents) ... ok
+test_missing_samples_dont_confirm_tamper (test_v3.CameraChanges.test_missing_samples_dont_confirm_tamper) ... ok
+test_motion_from_real_jpegs_without_pir (test_v3.CameraChanges.test_motion_from_real_jpegs_without_pir) ... ok
+test_shift_and_relearn_with_no_alarm_on_normal_exposure_change (test_v3.CameraChanges.test_shift_and_relearn_with_no_alarm_on_normal_exposure_change) ... ok
+test_vision_incident_can_alert_but_has_no_siren_lease (test_v3.CameraChanges.test_vision_incident_can_alert_but_has_no_siren_lease) ... ok
+test_zone_version_protects_concurrent_edits (test_v3.CameraChanges.test_zone_version_protects_concurrent_edits) ... ok
+test_no_duplicate_sms_after_uncertain_delivery_and_no_sms_on_observation (test_v3.SmsChecks.test_no_duplicate_sms_after_uncertain_delivery_and_no_sms_on_observation) ... ok
+test_partial_configuration_is_reported (test_v3.SmsChecks.test_partial_configuration_is_reported) ... ok
+test_request_and_real_delivery_status_distinction (test_v3.SmsChecks.test_request_and_real_delivery_status_distinction) ... ok
+test_mask_is_relative_to_crop_and_preserves_source (test_video_roi.ReplayRegionTest.test_mask_is_relative_to_crop_and_preserves_source) ... ok
+test_recording_needs_explicit_sd_crop (test_video_roi.ReplayRegionTest.test_recording_needs_explicit_sd_crop) ... ok
+test_sd_replay_keeps_padding_and_resolution (test_video_roi.ReplayRegionTest.test_sd_replay_keeps_padding_and_resolution) ... ok
+
+----------------------------------------------------------------------
+Ran 65 tests in 4.254s
+
+OK
+exit = 0
+
+$ node --test tests/dashboard.test.js
+✔ The dashboard is wired to Mosquitto and the HTTP silence fallback (2.168164ms)
+✔ Mode is retained, siren actions are one-shot and silence has one id (0.808521ms)
+✔ An offline alert is generated once, and recovery rearms it (0.436069ms)
+✔ The dashboard requires login for the page, live socket and JPEG route (2.137468ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 119.775181
+exit = 0
+
+$ g++ -std=c++11 -Wall -Wextra -pedantic tests/output_guard.cpp -o ov3660-v32-config/cap2-output_guard
+exit = 0
+
+$ ov3660-v32-config/cap2-output_guard
+exit = 0
+
+$ g++ -std=c++11 -Wall -Wextra -pedantic tests/config_store.cpp -Iov3660-p2-dev/build-tools/data/packages/esp32/tools/esp32-arduino-libs/idf-release_v5.1-632e0c2a/esp32s3/include/json/cJSON -l:libcjson.so.1 -o ov3660-v32-config/cap2-config_store
+exit = 0
+
+$ ov3660-v32-config/cap2-config_store
+OK: validation, complete blob, defaults, failed save/reset, corruption and serial framing
+exit = 0
+
+$ g++ -std=c++11 -Wall -Wextra -pedantic tests/discovery.cpp -Iov3660-p2-dev/build-tools/data/packages/esp32/tools/esp32-arduino-libs/idf-release_v5.1-632e0c2a/esp32s3/include/json/cJSON -l:libcjson.so.1 -lcrypto -o ov3660-v32-config/cap2-discovery
+exit = 0
+
+$ ov3660-v32-config/cap2-discovery
+OK: SHA-256 interop vector, source address, nonce, camera ID, port and tag checks
+exit = 0
+

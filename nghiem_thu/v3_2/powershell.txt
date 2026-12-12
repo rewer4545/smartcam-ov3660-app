@@ -1,0 +1,2 @@
+Four separate opt-ins; UDP 37020 and TCP 8000, Private / LocalSubnet: PASS (mock Windows firewall cmdlets).
+PowerShell parse, Python version check, secret generation, profile reuse, mismatch handling and all-declined installer path: OK (Linux pwsh).

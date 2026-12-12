@@ -1,0 +1,4 @@
+Run 1: Linux loopback broadcast -> real P5 -> C++ firmware verifier accepted signed endpoint. USB assistant + pySerial PTY -> new authenticated HTTP receipt. Synthetic Wi-Fi name 1; password and token absent from terminal output.
+Run 2: Linux loopback broadcast -> real P5 -> C++ firmware verifier accepted signed endpoint. USB assistant + pySerial PTY -> new authenticated HTTP receipt. Synthetic Wi-Fi name 2; password and token absent from terminal output.
+Two loopback bind addresses .2 -> .3, explicit UDP queries; matched address and HTTP port accepted; prior reply rejected when supplied with the new peer. No router/DHCP test.
+Two independent setups, changed HTTP port, shared discovery port, distinct receipts. Three real DNN model files loaded by P5. USB board responses simulated; no physical ESP, Wi-Fi, Windows or phone.

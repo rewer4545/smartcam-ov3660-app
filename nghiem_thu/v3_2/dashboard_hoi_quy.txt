@@ -1,0 +1,8 @@
+JPEG motion over HTTP -> vision event; recorder saved 7 original JPEGs; sustained cover -> one notice
+Touch drag -> persisted zone [0.1499999900916954, 0.22000003170657467, 0.7000000198166092, 0.8900001162574405] ; stale PC/phone edits rejected
+Reloaded and cleared zone from mobile browser
+PC health page: real runtime models and broker, original synthetic JPEG opens, replay has no ESP heartbeat
+UI-01 MQTT mode seconds 0.096
+UI-02 stop seconds 0.042
+UI-03 silence of simulated ESP to dashboard offline seconds 30.682
+Real models and JPEG evidence, mobile dashboard + MQTT + authenticated photos, alarm & stop with broker down: OK

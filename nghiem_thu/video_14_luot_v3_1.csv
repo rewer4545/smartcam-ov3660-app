@@ -1,0 +1,15 @@
+﻿mode,case,width,height,person_frames,clear_votes,identity,light_lease,siren_lease,retries,root_stage,root_reason,local_notice
+away,nguoi_quen,640,360,5,5,known,0,0,0,,,
+away,mu_bao_ho,640,360,5,4,unknown,1,1,2,ring,unknown_person,alarm
+away,nguoi_o_xa,640,360,5,0,uncertain/uncertain/uncertain/uncertain/uncertain/uncertain/uncertain/uncertain,1,1,2,ring,unverified_person,verify/alarm
+away,mat_mo_gia_lap,640,360,0,0,,0,0,1,unclassified,unclassified_pir,unclear_motion
+away,mot_khung_ro,640,360,2,1,uncertain,1,1,2,ring,unverified_person,verify/alarm
+away,meo,640,360,0,0,,0,0,1,pet_unchecked,verify_pet,
+away,ban_chan_meo,640,360,0,0,,0,0,1,unclassified,unclassified_pir,unclear_motion
+home,nguoi_quen,640,360,5,5,known,0,0,0,,,
+home,mu_bao_ho,640,360,5,4,unknown,1,1,1,ring,unknown_person,alarm
+home,nguoi_o_xa,640,360,5,0,uncertain/uncertain/uncertain/uncertain/uncertain/uncertain/uncertain/uncertain,0,0,0,,,
+home,mat_mo_gia_lap,640,360,0,0,,0,0,0,,,
+home,mot_khung_ro,640,360,2,1,uncertain,0,0,0,,,
+home,meo,640,360,0,0,,0,0,0,,,
+home,ban_chan_meo,640,360,0,0,,0,0,0,,,

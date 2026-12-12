@@ -1,0 +1,47 @@
+OV3660 P1–P5 v3.1 | 22/11/2026 | Nhật ký rút gọn
+Máy thử Linux x86-64. Giao thức ESP được mô phỏng qua HTTP, dashboard chạy trong Chromium cảm ứng.
+Firmware được biên dịch bằng arduino-cli, không nạp USB. Ngõ điện không được đo.
+
+Python
+V3 gốc, 44 test thành công. Sau sửa nhận diện và trước gói A, 52 test thành công.
+Gói đã gộp, python -m unittest discover -v -s server -p "test_*.py"
+Ran 57 tests in 3.197s
+
+OK
+
+Dashboard JavaScript
+✔ The dashboard is wired to Mosquitto and the HTTP silence fallback (2.052089ms)
+✔ Mode is retained, siren actions are one-shot and silence has one id (1.175295ms)
+✔ An offline alert is generated once, and recovery rearms it (0.393324ms)
+✔ The dashboard requires login for the page, live socket and JPEG route (6.239427ms)
+ℹ pass 4
+ℹ fail 0
+Logic còi C++: g++ -std=c++11 -Wall -Wextra -pedantic tests/output_guard.cpp, chạy tệp biên dịch trả mã 0.
+
+Build ESP32S3 Dev Module, FlashSize=16M, PSRAM=opi, ESP32 Arduino 3.0.7, PubSubClient 2.8
+Sketch uses 1005561 bytes (76%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 46684 bytes (14%) of dynamic memory, leaving 280996 bytes for local variables. Maximum is 327680 bytes.
+
+Build phụ AI Thinker ESP32-CAM (kiểm tra tương thích)
+Sketch uses 1063393 bytes (33%) of program storage space. Maximum is 3145728 bytes.
+Global variables use 51504 bytes (15%) of dynamic memory, leaving 276176 bytes for local variables. Maximum is 327680 bytes.
+
+Quyền MQTT – Mosquitto thật
+mosquitto version 2.0.21 SUBACK: [1, 1] dashboard received: ['home/cam01/status/health', 'home/cam01/event/detection'] ; cam02 delivered to its witness only.
+
+Tích hợp PC và dashboard – Node-RED 4.1.0, FlowFuse Dashboard 1.30.2, Mosquitto 2.0.21
+JPEG motion over HTTP -> vision event; recorder saved 7 original JPEGs; sustained cover -> one notice
+Touch drag -> persisted zone [0.1499999900916954, 0.22000003170657467, 0.7000000198166092, 0.8900001162574405] ; stale PC/phone edits rejected
+Reloaded and cleared zone from mobile browser
+PC health page: real runtime models and broker, original synthetic JPEG opens, replay has no ESP heartbeat
+UI-01 MQTT mode seconds 0.089
+UI-02 stop seconds 0.032
+UI-03 silence of simulated ESP to dashboard offline seconds 30.053
+Real models and JPEG evidence, mobile dashboard + MQTT + authenticated photos, alarm & stop with broker down: OK
+
+Trình cài – thử PowerShell trên Linux với hồ sơ tạm, nhánh thay đổi hệ thống được thay bằng đối tượng mô phỏng
+PowerShell parse, Python version check, secret generation, profile reuse, mismatch handling and all-declined installer path: OK (Linux pwsh).
+
+Ghi chú: chưa chạy cai_dat.cmd trên Windows thật. Chưa xác nhận UAC, DPAPI trên Windows,
+tự khởi động, vòng khởi động nguội, người cài lần đầu, điện thoại vật lý, Tailscale,
+Telegram/SMS thật, cổng COM, PIR, còi/relay, chạy 72 giờ và các mục tiêu ngoài thực địa.

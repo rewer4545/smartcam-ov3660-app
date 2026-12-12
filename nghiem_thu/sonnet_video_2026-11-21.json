@@ -1,0 +1,101 @@
+{
+ "video": "2026-11-21_21-33-30.mp4",
+ "khung_mau": 100,
+ "doan_giay": [
+  36.0,
+  86.0
+ ],
+ "fps_moi_giay": {
+  "p10_trungvi_p90_max": [
+   1.0,
+   7.0,
+   10.0,
+   16
+  ]
+ },
+ "thay_nguoi": 60,
+ "thay_mat": 24,
+ "qua_cong_chat_luong": 10,
+ "mat_rong_px": [
+  213.93,
+  229.25,
+  275.59
+ ],
+ "aligned_detail": [
+  16.26,
+  68.87,
+  280.99
+ ],
+ "duong_cong": [
+  {
+   "ti_le": 1.0,
+   "mat_px": 230.0,
+   "khoang_cach_m": 0.4,
+   "thay_mat": "11/11",
+   "qua_cong": "6/11",
+   "sim_trungvi": 0.88,
+   "sim_p10": 0.43,
+   "sim_tren_nguong": 0.82
+  },
+  {
+   "ti_le": 0.7,
+   "mat_px": 153.0,
+   "khoang_cach_m": 0.57,
+   "thay_mat": "11/11",
+   "qua_cong": "5/11",
+   "sim_trungvi": 0.87,
+   "sim_p10": 0.28,
+   "sim_tren_nguong": 0.82
+  },
+  {
+   "ti_le": 0.5,
+   "mat_px": 109.0,
+   "khoang_cach_m": 0.8,
+   "thay_mat": "11/11",
+   "qua_cong": "5/11",
+   "sim_trungvi": 0.85,
+   "sim_p10": 0.47,
+   "sim_tren_nguong": 0.91
+  },
+  {
+   "ti_le": 0.35,
+   "mat_px": 82.0,
+   "khoang_cach_m": 1.14,
+   "thay_mat": "10/11",
+   "qua_cong": "5/11",
+   "sim_trungvi": 0.86,
+   "sim_p10": 0.65,
+   "sim_tren_nguong": 0.9
+  },
+  {
+   "ti_le": 0.25,
+   "mat_px": 57.0,
+   "khoang_cach_m": 1.6,
+   "thay_mat": "10/11",
+   "qua_cong": "4/11",
+   "sim_trungvi": 0.84,
+   "sim_p10": 0.65,
+   "sim_tren_nguong": 0.9
+  },
+  {
+   "ti_le": 0.2,
+   "mat_px": 45.0,
+   "khoang_cach_m": 2.0,
+   "thay_mat": "10/11",
+   "qua_cong": "1/11",
+   "sim_trungvi": 0.84,
+   "sim_p10": 0.65,
+   "sim_tren_nguong": 0.9
+  },
+  {
+   "ti_le": 0.15,
+   "mat_px": 35.0,
+   "khoang_cach_m": 2.67,
+   "thay_mat": "9/11",
+   "qua_cong": "0/11",
+   "sim_trungvi": 0.84,
+   "sim_p10": 0.78,
+   "sim_tren_nguong": 1.0
+  }
+ ]
+}

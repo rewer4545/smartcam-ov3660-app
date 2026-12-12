@@ -1,0 +1,29 @@
+Đối chiếu phạm vi với v3.1
+Gói nguồn SHA-256 e472b1dbaba7411c47620acd862c5db77d73e86f4b4283b0130241fbc973b2fe
+Bản sao gốc  633b7e73780df0bd5a96f7500ba0e3073ae98ae75a3126fcfae92663bea92808  firmware/OV3660_P1/OV3660_P1.ino
+Bản sao gốc  3bc600eaae0ae8aa7ae6b500333e8d5bc4d8261e9195ac870f7007aa4c40a470  firmware/OV3660_P1/output_lease.h
+Bản sao gốc  4ff214cde203f25e8ff079d1519e40b1fc62732d93b107b061723ad97527c268  firmware/OV3660_P1/settings.h
+Trùng từng byte  4ff214cde203f25e8ff079d1519e40b1fc62732d93b107b061723ad97527c268  firmware/OV3660_P1/settings.h
+Trùng từng byte  3bc600eaae0ae8aa7ae6b500333e8d5bc4d8261e9195ac870f7007aa4c40a470  firmware/OV3660_P1/output_lease.h
+Trùng từng byte  794732fac6a8373b742390b6b2da0d98d547c59f9954ecb11155b31a4292b023  server/guard.py
+Trùng từng byte  3aa36879f9b49362cf18d1210f406ee69a21656b3074c92594cfed6ea7d6a594  server/watch.py
+Trùng từng byte  c8c3eb51daa48899a618c1c41810d774851ed7a8cc2f8c8bc26ee02479f1e46f  server/actions.py
+Trùng từng byte  0751c71e62ac496326444df45200815622a85ff72917872cff3e3c2d1122a7d6  server/faces.py
+Trùng từng byte  2450992a51573aa241882b353be6d7e86058642960a2f1481943ed1ca3d1ece6  server/p2.py
+Trùng từng byte  9a8c76c39ade38b65110566132299d9e8b2aa6fcb3b0a7dedb7b7558bf0ca395  server/detector.py
+Trùng từng byte  478460fd9c4c8bdf3f72e94ffa54d30e5dbd678eb3eaf1e2aac49c85776c9f4a  integrations/node-red-flow.json
+Trùng từng byte  8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  models/face_detection_yunet_2023mar.onnx
+Trùng từng byte  2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a  models/face_recognition_sface_2021dec_int8.onnx
+Trùng từng byte  c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063  models/object_detection_yolox_2022nov.onnx
+Trùng nguyên hàm  driveOutputs
+Trùng nguyên hàm  guardOutputs
+Trùng nguyên hàm  initOutputs
+Trùng nguyên hàm  onPirRise
+Trùng nguyên hàm  startCamera
+Trùng nguyên hàm  sampleIdleCamera
+Trùng nguyên hàm  captureFreshFrame
+Trùng nguyên hàm  testCameraFrame
+Trùng nguyên hàm  captureBurst
+loop: toàn hàm trùng sau khi thay riêng bộ đọc Serial.
+outputTask: toàn hàm trùng sau khi thay cách lấy URL.
+Chưa đo mức chân, còi, PIR hay mất nguồn trên bo trong phép đối chiếu này.
